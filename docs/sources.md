@@ -29,8 +29,10 @@ python3 scripts/verify_quotes.py
 ```
 
 It checks each quotation against the post that the quotation links to, not
-against all three, and prints OK, MISSING or NO LINK for each one. It exits 1
-if any quotation is not verified. It checks quotations of five or more words;
+against all three, and prints OK, MISSING, NO LINK or OTHER for each one. NO
+LINK means the quotation links to no source at all. OTHER means it links to a
+source other than his posts, so it is listed but not checked. The script exits
+1 if any quotation is MISSING or has NO LINK. It checks quotations of five or more words;
 shorter quoted phrases and paraphrase are not checked.
 
 ## The primary reports he cites

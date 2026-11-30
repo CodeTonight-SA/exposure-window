@@ -65,6 +65,28 @@ class VerdictTests(unittest.TestCase):
     def test_no_link_is_not_verified(self):
         self.assertEqual(vq.verdict("one two three four five", None, self.POSTS), "NO LINK")
 
+    def test_another_source_is_listed_but_not_checked(self):
+        self.assertEqual(vq.verdict("one two three four five", vq.OTHER, self.POSTS), "OTHER")
+
+
+class AttributionEdgeTests(unittest.TestCase):
+    def test_forward_link_beats_backward_link_in_a_sentence(self):
+        md = '[An earlier post][p17] says "one two three four five" ([28 November][p28]).'
+        self.assertEqual(vq.quotations(md), [("one two three four five", "p28")])
+
+    def test_forward_link_wins_inside_a_table_row(self):
+        md = '| [A post][p17] | "one two three four five" ([21 November][p21]) |\n'
+        self.assertEqual(vq.quotations(md), [("one two three four five", "p21")])
+
+    def test_prose_directly_above_a_table_is_checked(self):
+        md = ('He said "one two three four five" ([28 November][p28]).\n'
+              "| a | b |\n|---|---|\n| 1 | 2 |\n")
+        self.assertEqual(vq.quotations(md), [("one two three four five", "p28")])
+
+    def test_quotation_citing_another_source_is_marked_other(self):
+        md = 'The report says "one two three four five" ([the report](https://www.example.com/report.pdf)).'
+        self.assertEqual(vq.quotations(md), [("one two three four five", vq.OTHER)])
+
 
 if __name__ == "__main__":
     unittest.main()

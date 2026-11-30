@@ -11,8 +11,10 @@ It prints one line per quotation:
 
 - OK: the passage is in the post it links to.
 - MISSING: the passage is not in that post.
-- NO LINK: the paragraph links to none of his posts, so nothing says where
+- NO LINK: the paragraph links to no source at all, so nothing says where
   the passage comes from.
+- OTHER: the quotation links to a source other than his posts. It is listed,
+  but not checked and not counted as a failure.
 
 Exit codes: 0 when every quotation is OK, 1 when any is MISSING or NO LINK,
 and 2 when a post cannot be fetched or does not look like the post.
@@ -46,7 +48,9 @@ SKIP_TAGS = {"script", "style", "noscript", "svg"}
 BLOCK_TAGS = {"p", "div", "li", "br", "td", "th", "tr", "ul", "ol", "table", "blockquote",
               "section", "article", "h1", "h2", "h3", "h4", "h5", "h6", "pre", "figcaption"}
 QUOTE_RE = re.compile(r'"([^"]*)"|“([^”]*)”')
-LINK_RE = re.compile(r"\]\[(p17|p21|p28)\]|\((https://andrewbaker\.ninja/[^)\s]+)\)")
+# Any Markdown link: a reference link such as [text][p28], or an inline link [text](https://...).
+LINK_RE = re.compile(r"\]\[([A-Za-z0-9_-]+)\]|\]\((https?://[^)\s]+)\)")
+OTHER = "other"
 FOLDS = {"’": "'", "‘": "'", "“": '"', "”": '"', " ": " ", " ": " ",
          "‐": "-", "‑": "-", "‒": "-", "–": "-", "—": "-", "−": "-"}
 
@@ -98,17 +102,17 @@ def fetch_post(key: str) -> str:
     return text
 
 
-def link_key(match: re.Match) -> Optional[str]:
+def link_key(match: re.Match) -> str:
+    """The post a link points to, or OTHER for a link to anything else."""
     if match.group(1):
-        return match.group(1)
+        return match.group(1) if match.group(1) in POSTS else OTHER
     url = match.group(2)
-    return next((key for key, post in POSTS.items() if url.startswith(post)), None)
+    return next((key for key, post in POSTS.items() if url.startswith(post)), OTHER)
 
 
 def attribution(paragraph: str, start: int, end: int) -> Optional[str]:
-    """The post a quotation links to: the first post link after it, else the last before it."""
+    """The source a quotation links to: the first link after it, else the last one before it."""
     links = [(m.start(), link_key(m)) for m in LINK_RE.finditer(paragraph)]
-    links = [(pos, key) for pos, key in links if key]
     after = [key for pos, key in links if pos >= end]
     before = [key for pos, key in links if pos < start]
     if after:
@@ -116,14 +120,24 @@ def attribution(paragraph: str, start: int, end: int) -> Optional[str]:
     return before[-1] if before else None
 
 
+def split_block(block: str) -> list[str]:
+    """A block's prose lines as one paragraph, then each table row as its own paragraph.
+
+    Table rows are a deliberate special case: a row is the unit a reader sees, so
+    a quotation in a row is attributed to a link in that row, never to the next
+    row's link. Prose directly above a table, with no blank line, is kept.
+    """
+    lines = block.splitlines()
+    rows = [line for line in lines if line.lstrip().startswith("|")]
+    prose = "\n".join(line for line in lines if not line.lstrip().startswith("|"))
+    return ([prose] if prose.strip() else []) + rows
+
+
 def paragraphs(markdown: str) -> list[str]:
-    """Prose paragraphs, with every table row as its own paragraph and code blocks removed."""
-    prose = re.sub(r"```.*?```", "\n\n", markdown, flags=re.S)
-    result: list[str] = []
-    for block in re.split(r"\n\s*\n", prose):
-        rows = [line for line in block.splitlines() if line.lstrip().startswith("|")]
-        result.extend(rows if rows else [block])
-    return [re.sub(r"\s+", " ", p) for p in result]
+    """Prose paragraphs and table rows, with fenced code blocks removed."""
+    text = re.sub(r"```.*?```", "\n\n", markdown, flags=re.S)
+    parts = [part for block in re.split(r"\n\s*\n", text) for part in split_block(block)]
+    return [re.sub(r"\s+", " ", part) for part in parts]
 
 
 def _passage(match: re.Match) -> str:
@@ -144,6 +158,8 @@ def quotations(markdown: str) -> list[tuple[str, Optional[str]]]:
 def verdict(passage: str, key: Optional[str], posts: dict) -> str:
     if key is None:
         return "NO LINK"
+    if key == OTHER:
+        return "OTHER"
     return "OK" if normalise(passage) in posts[key] else "MISSING"
 
 
@@ -159,7 +175,7 @@ def report(root: Path, posts: dict) -> int:
     failures = 0
     for path, passage, key in rows:
         result = verdict(passage, key, posts)
-        failures += result != "OK"
+        failures += result not in ("OK", "OTHER")
         print(f"{result:<7} {path.relative_to(root)} [{key or '-'}]: {passage}")
     print(f"{len(rows)} quotation(s) checked, {failures} not verified")
     return failures
