@@ -1,0 +1,45 @@
+name: exposure-window check
+description: Read-only checks against Andrew Baker's six defence controls, report-only by default. Not reviewed or endorsed by Andrew Baker or Capitec.
+author: CodeTonight SA
+branding:
+  icon: shield
+  color: blue
+
+inputs:
+  path:
+    description: The folder to check, relative to the repository root.
+    default: "."
+  report-only:
+    description: >-
+      "true" never fails the job, so you can report first and enforce later, as
+      Andrew Baker advises. "false" fails the job when a finding needs action.
+    default: "true"
+  sarif-file:
+    description: Where to write the SARIF report, for github/codeql-action/upload-sarif.
+    default: exposure-window.sarif
+
+outputs:
+  sarif-file:
+    description: The path of the SARIF report.
+    value: ${{ steps.check.outputs.sarif-file }}
+
+runs:
+  using: composite
+  steps:
+    - id: check
+      shell: bash
+      env:
+        # Inputs reach the script only as environment variables, never pasted into it.
+        EW_PATH: ${{ inputs.path }}
+        EW_REPORT_ONLY: ${{ inputs.report-only }}
+        EW_SARIF: ${{ inputs.sarif-file }}
+        EW_RUN: ${{ github.action_path }}/skills/exposure-window/scripts/run.py
+      run: |
+        PY="$(command -v python3 || command -v python)"
+        "$PY" "$EW_RUN" check "$EW_PATH" --no-host --format markdown --report-only >> "$GITHUB_STEP_SUMMARY"
+        rc=0
+        "$PY" "$EW_RUN" check "$EW_PATH" --no-host --format sarif > "$EW_SARIF" || rc=$?
+        echo "sarif-file=$EW_SARIF" >> "$GITHUB_OUTPUT"
+        if [ "$rc" -eq 2 ]; then exit 2; fi
+        if [ "$EW_REPORT_ONLY" = "true" ]; then exit 0; fi
+        exit "$rc"

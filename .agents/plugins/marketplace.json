@@ -1,0 +1,20 @@
+{
+  "name": "exposure-window",
+  "interface": {
+    "displayName": "exposure-window"
+  },
+  "plugins": [
+    {
+      "name": "exposure-window",
+      "source": {
+        "source": "local",
+        "path": "./"
+      },
+      "policy": {
+        "installation": "AVAILABLE",
+        "authentication": "ON_INSTALL"
+      },
+      "category": "Security"
+    }
+  ]
+}
