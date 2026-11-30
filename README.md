@@ -41,6 +41,19 @@ weakness becoming exploitable to it being neutralised, reported as a median, a
 - [docs/sources.md](docs/sources.md): his posts, and the primary reports he
   cites
 
+## What this kit does not do
+
+- It changes nothing. Every command reads, and none of them fixes, blocks or
+  isolates anything. The only file it ever writes is a drill log, and only
+  when you ask it to record a drill.
+- It does not scan other people's systems. The `edge` command makes the same
+  requests a web browser makes, to hosts you name. Name only hosts you run.
+- It does not prove that a control works. A pass means the scan found what the
+  control needs. The "Done when" test in the playbook is the proof.
+- It does not replace a security team, a penetration test or the tools in
+  [docs/options.md](docs/options.md). Most of the six controls are
+  organisational, so a scan sees only a slice of them.
+
 ## Status
 
 Version 0.1.0 is being built in five pull requests. This one adds the playbook.

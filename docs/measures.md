@@ -61,17 +61,24 @@ key-ci-deploy,usable-credential,2026-10-01,2026-11-20
 laptop-0042,unmanaged-device,2026-11-25T08:00:00Z,
 ```
 
-The rules are fixed and stated here, so a reader can check the arithmetic:
+The rules are fixed and stated here, so a reader can repeat the arithmetic:
 
-- **Open exposures count at their current age, marked as a lower bound.**
-  Leaving them out would hide exactly the long tail the maximum exists to show.
-- **An exposure with an unknown start is counted but left out of the
-  arithmetic.** The output says how many there were, following his advice to
-  report uncertainty rather than hide it.
-- **The 95th percentile uses the nearest-rank method.** For n values sorted
-  in ascending order, it is the value at position ceil(0.95 x n).
-- **Times without a zone are read as UTC.** A date with no time is read as
-  midnight UTC.
+1. Times without a zone are read as UTC, and a date with no time is read as
+   midnight UTC.
+2. The length of an exposure is the time from `exploitable_at` to
+   `neutralised_at`.
+3. An exposure that is still open counts at its current age, marked as a lower
+   bound. Leaving it out would hide exactly the long tail the maximum exists to
+   show.
+4. An exposure with no `exploitable_at` is counted, but left out of the
+   arithmetic. The output says how many there were, following his advice to
+   report uncertainty rather than hide it.
+5. The median is the middle length after sorting, or the mean of the two middle
+   lengths when the count is even.
+6. The 95th percentile uses the nearest-rank method: sort the n lengths in
+   ascending order, then take the length at position ceil(0.95 x n), counting
+   from 1. For 20 lengths that is the 19th; for 10 lengths it is the 10th.
+7. The maximum is the longest length.
 
 With `--github OWNER/REPO`, the command reads the repository's security alerts
 through the GitHub CLI (`gh`), which must already be signed in. It uses these

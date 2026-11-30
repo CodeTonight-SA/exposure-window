@@ -21,6 +21,15 @@ comes from. Every other sentence in this repository is our own paraphrase, and
 any error in it is ours. If our reading and his words disagree, his words win.
 Please open an issue so we can fix ours.
 
+You can check every quotation yourself. This command fetches his three posts
+and compares each quotation in this repository with them, word for word:
+
+```bash
+python3 scripts/verify_quotes.py
+```
+
+It prints each quotation with OK or MISSING, and exits 1 if any is missing.
+
 ## The primary reports he cites
 
 His posts cite a long list of primary reports and press coverage. These are the
@@ -64,8 +73,9 @@ This kit does not copy or bundle any of them. It links to them as examples.
 ## How the posts were read
 
 The three posts were fetched on 30 November 2026. Claude Opus 5.5, the AI
-model that drafted this kit with V>>, read the sections this kit relies on, and
-every quotation here was checked word for word against the fetched text. Six
+model that drafted this kit with V>>, read the sections this kit relies on.
+Every quotation can be checked against his posts with `scripts/verify_quotes.py`,
+as described above. Six
 short excerpts were also read by four outside AI models (DeepSeek V4 Pro, Grok
 4.6, Gemini 4 Carbon and Qwen 3.7 Plus) as a cross-check. On the points we
 compared, no reading contradicted the source. The machine readings are not

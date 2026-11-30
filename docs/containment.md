@@ -82,6 +82,16 @@ Save this as `revoke-sessions.json`, with the current time in UTC:
 }
 ```
 
+First check that the role has no policy with this name already, so the undo
+step cannot delete something it did not create:
+
+```bash
+aws iam get-role-policy --role-name <ROLE> --policy-name exposure-window-revoke-sessions
+```
+
+That command must fail with `NoSuchEntity`. If it succeeds, choose another
+policy name and use it in all three steps.
+
 Contain:
 
 ```bash
@@ -111,8 +121,11 @@ Contain:
 
 ```bash
 aws ec2 describe-instances --instance-ids <INSTANCE_ID> --query 'Reservations[].Instances[].SecurityGroups[].GroupId' --output text > sg-before-<INSTANCE_ID>.txt
-aws ec2 modify-instance-attribute --instance-id <INSTANCE_ID> --groups <ISOLATION_SG_ID>
+test -s sg-before-<INSTANCE_ID>.txt && aws ec2 modify-instance-attribute --instance-id <INSTANCE_ID> --groups <ISOLATION_SG_ID>
 ```
+
+The `test -s` guard stops the swap when the first command saved nothing,
+because a swap without the saved groups could not be undone.
 
 Undo:
 
@@ -132,9 +145,18 @@ aws ec2 describe-instances --instance-ids <INSTANCE_ID> --query 'Reservations[].
 
 ## 4. Quarantine a Kubernetes pod
 
-Apply this policy once, in each namespace you want to protect. It denies all
-traffic to and from any pod labelled `quarantine=true`. It works only if your
-cluster's network plugin enforces network policies.
+Apply this policy once, in each namespace you want to protect. It selects any
+pod labelled `quarantine=true` and allows that pod no traffic. It works only if
+your cluster's network plugin enforces network policies.
+
+> **Caution.** Kubernetes network policies only ever add permission. If another
+> policy already allows traffic to or from the pod, this policy does not take
+> that permission away. Before you rely on this template, list the policies in
+> the namespace with `kubectl -n <NAMESPACE> get networkpolicy` and check which
+> of them select the pod. If any other policy selects it, use your network
+> plugin's explicit deny rules instead. Calico and Cilium both support deny
+> rules that can override allow rules; read your plugin's documentation on how
+> it orders them.
 
 ```yaml
 apiVersion: networking.k8s.io/v1
