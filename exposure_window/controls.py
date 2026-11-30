@@ -90,6 +90,30 @@ GUIDANCE: Dict[str, Guidance] = {
         "edge", "The code defines an edge, but an origin that still answers direct requests lets an attacker "
         "go round it.", _EDGE_DONE,
         "Run `exposure-window edge <host> --origin <ip>` for each public service."),
+    "edge.admin-port-open": Guidance(
+        "edge", "Administrative and database ports open to the whole internet are among the first things "
+        "automated tools find and attack.",
+        "No administrative port is reachable from outside the allowlist.",
+        "Allow the port only from a management network or through an identity-aware gateway."),
+    "edge.host-behind-edge": Guidance(
+        "edge", _EDGE_WHY, _EDGE_DONE,
+        "Prove that the origin refuses direct requests with `exposure-window edge <host> --origin <ip>`."),
+    "edge.host-no-edge": Guidance(
+        "edge", _EDGE_WHY, _EDGE_DONE,
+        "Put the host behind an edge. If it already uses one this scan does not recognise, confirm it with "
+        "your provider's documentation."),
+    "edge.host-unreachable": Guidance(
+        "edge", "The scan could not resolve or reach this host, so it cannot see what serves it.", _EDGE_DONE,
+        "Check the name, and run the command from a network that can reach the host."),
+    "edge.origin-answers": Guidance(
+        "edge", "An origin that answers direct requests lets an attacker go round the edge and its firewall.",
+        _EDGE_DONE,
+        "Let the origin accept traffic only from your edge's published address ranges, or reach it through a "
+        "tunnel."),
+    "edge.origin-silent": Guidance(
+        "edge", "An origin that answers direct requests lets an attacker go round the edge and its firewall.",
+        _EDGE_DONE,
+        "Repeat the test from another network, because the origin may allow this network specifically."),
     "edge.no-iac": Guidance(
         "edge", "There is no infrastructure code here, so the scan cannot see what faces the internet.",
         "Every internet-facing asset is listed with an owner, and each answers through the edge.",
@@ -165,11 +189,6 @@ GUIDANCE: Dict[str, Guidance] = {
         "blast-radius", _IMDS_WHY, _IMDS_DONE,
         'Set `metadata_options { http_tokens = "required" }` explicitly, so the setting does not depend on '
         "the image's default."),
-    "blast.admin-port-open": Guidance(
-        "blast-radius", "Administrative and database ports open to the whole internet are among the first "
-        "things automated tools find and attack.",
-        "No administrative port is reachable from outside the allowlist.",
-        "Allow the port only from a management network or through an identity-aware gateway."),
     "blast.privileged-container": Guidance(
         "blast-radius", "A privileged container, or one on the host's network or process namespace, can "
         "take over the machine it runs on.",
@@ -214,6 +233,12 @@ GUIDANCE: Dict[str, Guidance] = {
     "response.drill-stale": Guidance(
         "response", _DRILL_WHY, _DRILL_DONE,
         "Run a containment drill and record it with `exposure-window drill add --kind containment`."),
+    "response.drill-failed": Guidance(
+        "response", _DRILL_WHY, _DRILL_DONE, "Fix what failed, then run the drill again and record it."),
+    "response.drill-slow": Guidance(
+        "response", _DRILL_WHY, _DRILL_DONE,
+        "Find the slowest step, automate or pre-approve it, then drill again until the seal-off takes under 15 "
+        "minutes."),
     "response.drill-recent": Guidance(
         "response", _DRILL_WHY, _DRILL_DONE, "Keep drilling, and start one from a compromised laptop."),
     "response.drill-not-recorded": Guidance(

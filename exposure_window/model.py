@@ -3,7 +3,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 from datetime import datetime
-from typing import List
+from typing import List, Tuple
 
 FAIL = "fail"
 CHECK = "check"
@@ -36,13 +36,24 @@ class Finding:
             raise ValueError(f"unknown status {self.status!r} for {self.id}")
 
 
+def place_key(where: str) -> Tuple[str, int]:
+    """Sort key for a place: the path, then the line as a number, so line 9 comes before line 14."""
+    path, separator, line = where.rpartition(":")
+    return (path, int(line)) if separator and line.isdigit() else (where, 0)
+
+
 @dataclass
 class CheckResult:
-    """Everything one `check` run found, in the order the checks ran."""
+    """Everything one run found, in the order the checks ran.
+
+    `scope` names the controls a report covers; empty means all six. The `edge`
+    command, for example, covers only the first.
+    """
 
     target: str
     generated_at: datetime
     findings: List[Finding] = field(default_factory=list)
+    scope: Tuple[str, ...] = ()
 
     def count(self, status: str) -> int:
         return sum(1 for f in self.findings if f.status == status)

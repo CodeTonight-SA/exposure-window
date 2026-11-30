@@ -55,7 +55,7 @@ exits 0 when nothing needs action, 1 when a finding does, and 2 for a usage
 error. Useful options:
 
 - `--format json` or `--format markdown` for a machine-readable or shareable
-  report;
+  report, and `--format sarif` for GitHub code scanning;
 - `--no-host` to skip the checks on this machine, for example in CI;
 - `--report-only` to always exit 0, so you can add the check to CI before you
   are ready to enforce it.
@@ -69,10 +69,10 @@ the scan cannot see it, and it never guesses.
 
 | Control | What `check` looks at |
 |---|---|
-| 1. Edge | Terraform rules that serve ports 80 or 443 to the whole internet, and whether the code defines an edge or web application firewall |
+| 1. Edge | Terraform rules that serve ports 80 or 443 to the whole internet, whether the code defines an edge or web application firewall, and administrative and database ports open to the internet |
 | 2. Egress | Terraform rules that allow all outbound traffic, Kubernetes default-deny egress policies, and a security service edge client on this machine |
 | 3. Patch | Dependabot or Renovate update schedules, how long each lockfile has gone unchanged in git, images with no version or digest, and automatic updates on this machine |
-| 4. Blast radius | Wildcard permissions, long-lived keys created in code, instance metadata version 1, administrative and database ports open to the internet, privileged or host-network containers, secrets in code, and plaintext cloud keys on this machine |
+| 4. Blast radius | Wildcard permissions, long-lived keys created in code, instance metadata version 1, privileged or host-network containers, secrets in code, and plaintext cloud keys on this machine |
 | 5. Response | Runbooks with an undo step, threat detection in cloud code, an EDR agent on this machine, and the age of the last containment drill |
 | 6. Recovery | Object lock or vault lock on backups in code, and the age of the last successful restore drill |
 
@@ -83,6 +83,43 @@ digest with its file and line, never as its value. Cloud keys on this machine
 are counted, never read out. Inside a git checkout it reads the files git
 would track; list any others to skip in `.exposure-window-ignore`, one glob per
 line.
+
+## The other commands
+
+Each command takes `--format text`, `json` or `markdown`.
+
+**`edge HOST...`** asks whether each host answers through an edge, from DNS
+and the response headers of one HTTPS request. With `--origin IP` and one
+host, it also asks whether the origin answers direct requests, which would let
+an attacker go round the edge. It makes only the requests a browser makes, to
+at most 20 hosts you name. Name only hosts you run.
+
+```bash
+python3 -m exposure_window edge www.example.com --origin <origin-ip>
+```
+
+**`window FILE`** prints the exposure-window distribution (median, 95th
+percentile and maximum) from a CSV or JSON log of exposures.
+**`window --github OWNER/REPO`** builds the same log from the repository's
+Dependabot and secret scanning alerts, through a signed-in GitHub CLI. The
+rules are in [docs/measures.md](docs/measures.md).
+
+**`scorecard`** prints the nine monthly measures with his suggested targets.
+`scorecard --template` prints an answers file to fill in, and `scorecard
+--answers answers.json` reads it. Anything left empty prints "not measured".
+
+**`plan`** turns the gaps a check finds into a six-month plan in four
+workstreams, with an owner and a "Done when" test for each action, plus the
+playbook actions no scan can see. `plan --from check.json` builds it from
+saved `check --format json` output.
+
+**`drill add`** records a containment or restore drill in
+`exposure-window-drills.csv`, and **`drill list`** shows the recorded drills.
+This is the only command that writes a file.
+
+```bash
+python3 -m exposure_window drill add --kind containment --system "payments seal-off" --minutes 12
+```
 
 ## What this kit does not do
 

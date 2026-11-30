@@ -251,11 +251,11 @@ def network_rules(blocks: List[Block]) -> List[Rule]:
 
 def _admin_finding(rule: Rule) -> Optional[Finding]:
     if rule.ports is None:
-        return Finding("blast.admin-port-open", FAIL, f"Every port open to the internet ({rule.label})", rule.where)
+        return Finding("edge.admin-port-open", FAIL, f"Every port open to the internet ({rule.label})", rule.where)
     names = sorted(f"{port} ({name})" for port, name in ADMIN_PORTS.items() if rule.covers(port))
     if not names:
         return None
-    return Finding("blast.admin-port-open", FAIL,
+    return Finding("edge.admin-port-open", FAIL,
                    f"Administrative port open to the internet: {', '.join(names)} ({rule.label})", rule.where)
 
 

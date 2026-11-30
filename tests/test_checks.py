@@ -16,7 +16,7 @@ EXPECTED_INSECURE = Counter({
     ("patch.update-bot-slow", CHECK): 1,
     ("patch.image-unpinned", CHECK): 2,
     ("blast.secret-in-code", FAIL): 3,
-    ("blast.admin-port-open", FAIL): 1,
+    ("edge.admin-port-open", FAIL): 1,
     ("blast.imdsv1-allowed", FAIL): 1,
     ("blast.wildcard-action", FAIL): 1,
     ("blast.privileged-container", FAIL): 2,
@@ -65,7 +65,7 @@ class InsecureFindingTests(InsecureFixture):
 
     def test_findings_point_at_the_right_lines(self):
         places = {(f.id, f.where) for f in self.result.findings}
-        self.assertIn(("blast.admin-port-open", "infra/main.tf:21"), places)
+        self.assertIn(("edge.admin-port-open", "infra/main.tf:21"), places)
         self.assertIn(("blast.imdsv1-allowed", "infra/main.tf:32"), places)
         self.assertIn(("blast.secret-in-code", "web/public/app.js:2"), places)
 
