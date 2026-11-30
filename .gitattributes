@@ -1,0 +1,3 @@
+# Check every text file out with plain newlines on every system, Windows included,
+# so the fixtures and the tests see the same bytes everywhere.
+* text=auto eol=lf

@@ -3,9 +3,10 @@
 
 The script fetches the three posts the kit quotes and extracts their text. Then
 it finds each quoted passage of five or more words in the repository's Markdown
-and checks it, word for word, against the post that the quotation links to: the
-first link to one of his posts after the quotation in the same paragraph or
-table row, or else the last one before it.
+and checks it, word for word, against the source the quotation links to: the
+first link of any kind after the quotation in the same paragraph or table row,
+or else the last link before it. When that link is not one of his posts, the
+quotation is reported as OTHER rather than checked.
 
 It prints one line per quotation:
 

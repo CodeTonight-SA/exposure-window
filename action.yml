@@ -35,18 +35,27 @@ runs:
         EW_SARIF: ${{ inputs.sarif-file }}
         EW_RUN: ${{ github.action_path }}/skills/exposure-window/scripts/run.py
       # GitHub runs this with bash -eo pipefail, so every run of the check is guarded with
-      # "|| var=$?". The SARIF report is written first, because a later step uploads it.
-      # The summary run is report-only, so a non-zero exit there is a usage error or a
-      # crash, never a finding, and it fails the step whatever report-only says.
+      # "|| var=$?". The SARIF report is written first, because a later step uploads it,
+      # and its path is passed on only once a report is really there. The summary run is
+      # report-only, so a non-zero exit there is a usage error or a crash, never a
+      # finding, and it fails the step whatever report-only says.
       run: |
         case "$EW_REPORT_ONLY" in
           true|True|TRUE) report_only=1 ;;
           false|False|FALSE) report_only=0 ;;
           *) echo "exposure-window: report-only must be true or false" >&2; exit 2 ;;
         esac
-        PY="$(command -v python3 || command -v python)"
+        PY="$(command -v python3 || command -v python || true)"
+        if [ -z "$PY" ]; then echo "exposure-window: the runner needs Python 3.9 or later" >&2; exit 2; fi
+        sarif_tmp="$(mktemp)"
         rc=0
-        "$PY" "$EW_RUN" check "$EW_PATH" --no-host --format sarif > "$EW_SARIF" || rc=$?
+        "$PY" "$EW_RUN" check "$EW_PATH" --no-host --format sarif > "$sarif_tmp" || rc=$?
+        if [ "$rc" -eq 2 ] || [ ! -s "$sarif_tmp" ]; then
+          echo "exposure-window: the check wrote no SARIF report" >&2
+          exit 2
+        fi
+        mkdir -p "$(dirname "$EW_SARIF")"
+        mv "$sarif_tmp" "$EW_SARIF"
         echo "sarif-file=$EW_SARIF" >> "$GITHUB_OUTPUT"
         summary_rc=0
         "$PY" "$EW_RUN" check "$EW_PATH" --no-host --format markdown --report-only >> "$GITHUB_STEP_SUMMARY" || summary_rc=$?

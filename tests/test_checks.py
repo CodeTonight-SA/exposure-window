@@ -6,6 +6,7 @@ from helpers import HAS_GIT, PLANTED_SECRETS, drill_log, fixture_repo, now_utc
 
 from exposure_window import __version__
 from exposure_window.checks import run_check
+from exposure_window.files import load_repo
 from exposure_window.model import ACTION_STATUSES, CHECK, FAIL
 from exposure_window.report import RENDERERS
 
@@ -123,6 +124,37 @@ class NoDrillLogTests(unittest.TestCase):
         drills = {f.id: f.status for f in result.findings if "drill" in f.id or "restore" in f.id}
         self.assertEqual(drills, {"response.drill-not-recorded": "not_measured",
                                   "recovery.restore-not-recorded": "not_measured"})
+
+
+def to_crlf(root):
+    """Rewrite every file under root with Windows line endings."""
+    for path in (p for p in root.rglob("*") if p.is_file()):
+        path.write_bytes(path.read_bytes().replace(b"\r\n", b"\n").replace(b"\n", b"\r\n"))
+
+
+class WindowsLineEndingTests(unittest.TestCase):
+    """A repository checked out on Windows has CRLF line endings; the check must read it the same way."""
+
+    def test_text_has_no_carriage_returns_and_keeps_its_line_count(self):
+        holder, root = fixture_repo("insecure", now_utc())
+        self.addCleanup(holder.cleanup)
+        lf_lines = load_repo(root).text("infra/main.tf").count("\n")
+        to_crlf(root)
+        text = load_repo(root).text("infra/main.tf")
+        self.assertNotIn("\r", text)
+        self.assertEqual(text.count("\n"), lf_lines)
+
+    def test_a_crlf_copy_reports_the_same_findings(self):
+        now = now_utc()
+        reports = []
+        for convert in (False, True):
+            holder, root = fixture_repo("insecure", now)
+            self.addCleanup(holder.cleanup)
+            if convert:
+                to_crlf(root)
+            result = run_check(root, now=now, include_host=False, label="insecure")
+            reports.append(sorted((f.id, f.status, f.where, f.title, f.evidence) for f in result.findings))
+        self.assertEqual(reports[0], reports[1])
 
 
 if __name__ == "__main__":

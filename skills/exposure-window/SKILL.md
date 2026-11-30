@@ -23,6 +23,10 @@ introduce it.
    as unknown. Never estimate a number for them.
 5. **Containment is the user's to run.** The templates in the kit's
    `docs/containment.md` change live systems. Explain them; never run them.
+6. **If nobody is there to answer**, as in a run with no person present, take
+   the safe choice at every question: check only the current folder with
+   `--no-host`, run no `edge`, record every interview answer as unknown, and
+   write no files.
 
 ## Step 1: find the tool
 
@@ -120,7 +124,8 @@ which Baker calls his suggestions rather than an industry standard:
 | 8 | Detection to seal-off | Under 15 minutes, proven in drills |
 | 9 | Restore tests | Every critical system, at least twice a year |
 
-Mark each row as meets, misses or not measured. Never fill a blank with an
+Mark each row as meets, misses or not measured, and label every figure from
+the interview as self-reported. Never fill a blank with an
 estimate.
 
 ## Step 6: close

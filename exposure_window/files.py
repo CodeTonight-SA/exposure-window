@@ -89,7 +89,9 @@ class Repo:
             return None
         if b"\0" in data[:4096]:
             return None
-        return data.decode("utf-8", errors="replace")
+        # Windows line endings become plain newlines, so no pattern sees a stray carriage return.
+        # Each line still ends in one newline, so line numbers do not change.
+        return data.decode("utf-8", errors="replace").replace("\r\n", "\n")
 
     def with_suffix(self, *suffixes: str) -> List[str]:
         return [f for f in self.files if f.lower().endswith(suffixes)]
