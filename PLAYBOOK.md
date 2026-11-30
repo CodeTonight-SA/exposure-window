@@ -4,7 +4,7 @@ This page restates Andrew Baker's six-month defence programme in a form a team
 can run. He wrote it in three public posts in November 2026 ([17 November][p17],
 [21 November][p21] and [28 November][p28]) and summarised it on LinkedIn. Words
 in quotation marks are his, and each quote links to the post it comes from.
-Everything else is our reading of his advice. Andrew Baker and Capitec have not
+Everything else is this kit's reading of his advice. Andrew Baker and Capitec have not
 reviewed or endorsed this kit.
 
 ## Why six months, and why now

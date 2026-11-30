@@ -28,7 +28,10 @@ and compares each quotation in this repository with them, word for word:
 python3 scripts/verify_quotes.py
 ```
 
-It prints each quotation with OK or MISSING, and exits 1 if any is missing.
+It checks each quotation against the post that the quotation links to, not
+against all three, and prints OK, MISSING or NO LINK for each one. It exits 1
+if any quotation is not verified. It checks quotations of five or more words;
+shorter quoted phrases and paraphrase are not checked.
 
 ## The primary reports he cites
 

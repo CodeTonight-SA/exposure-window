@@ -56,14 +56,14 @@ weakness becoming exploitable to it being neutralised, reported as a median, a
 
 ## Status
 
-Version 0.1.0 is being built in five pull requests. This one adds the playbook.
-The command-line tool, the AI skill, the installers and CI follow in the next
-four.
+Version 0.1.0 is being built in a series of pull requests: the playbook and
+reference pages first, then the command-line tool, the AI skill, the installers
+and CI.
 
 ## Provenance
 
 ```text
-V>>
+V>> (the author's signature)
 ___
 With assistance of
   Claude Opus 5.5 (claude-opus-5-5): drafting and code

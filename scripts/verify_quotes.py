@@ -1,12 +1,21 @@
 #!/usr/bin/env python3
 """Check every quotation in this repository's Markdown against Andrew Baker's posts.
 
-The script fetches the three posts the kit quotes, extracts their text, and
-looks for each double-quoted passage of five or more words from README.md,
-PLAYBOOK.md and docs/. It prints OK or MISSING for each quotation.
+The script fetches the three posts the kit quotes and extracts their text. Then
+it finds each quoted passage of five or more words in the repository's Markdown
+and checks it, word for word, against the post that the quotation links to: the
+first link to one of his posts after the quotation in the same paragraph or
+table row, or else the last one before it.
 
-Exit codes: 0 when every quotation is found, 1 when any is missing, and 2 when
-a post cannot be fetched.
+It prints one line per quotation:
+
+- OK: the passage is in the post it links to.
+- MISSING: the passage is not in that post.
+- NO LINK: the paragraph links to none of his posts, so nothing says where
+  the passage comes from.
+
+Exit codes: 0 when every quotation is OK, 1 when any is MISSING or NO LINK,
+and 2 when a post cannot be fetched or does not look like the post.
 
 This is a maintainer's check that needs the network. It is not part of the
 exposure-window command, which never fetches these pages.
@@ -17,34 +26,50 @@ import html.parser
 import re
 import sys
 import urllib.request
-from itertools import chain
 from pathlib import Path
+from typing import Optional
 
-POSTS = (
-    "https://andrewbaker.ninja/2026/11/17/artex-ai-cyber-attacks-whats-happening-and-how-to-defend-against-them/",
-    "https://andrewbaker.ninja/2026/11/21/south-africas-cyber-hack-wave-ai-attackers-move-in-minutes-defenders-take-weeks/",
-    "https://andrewbaker.ninja/2026/11/28/artex-is-just-the-beginning-the-next-6-to-12-months-of-autonomous-cyber-attacks/",
-)
+POSTS = {
+    "p17": "https://andrewbaker.ninja/2026/11/17/artex-ai-cyber-attacks-whats-happening-and-how-to-defend-against-them/",
+    "p21": "https://andrewbaker.ninja/2026/11/21/south-africas-cyber-hack-wave-ai-attackers-move-in-minutes-defenders-take-weeks/",
+    "p28": "https://andrewbaker.ninja/2026/11/28/artex-is-just-the-beginning-the-next-6-to-12-months-of-autonomous-cyber-attacks/",
+}
+# A phrase from each post's title, to tell the real post from a consent or error page.
+TITLES = {
+    "p17": "artex ai cyber attacks",
+    "p21": "south africa's cyber hack wave",
+    "p28": "artex is just the beginning",
+}
 USER_AGENT = "exposure-window-quote-check (+https://github.com/CodeTonight-SA/exposure-window)"
 MIN_WORDS = 5
 SKIP_TAGS = {"script", "style", "noscript", "svg"}
+BLOCK_TAGS = {"p", "div", "li", "br", "td", "th", "tr", "ul", "ol", "table", "blockquote",
+              "section", "article", "h1", "h2", "h3", "h4", "h5", "h6", "pre", "figcaption"}
+QUOTE_RE = re.compile(r'"([^"]*)"|“([^”]*)”')
+LINK_RE = re.compile(r"\]\[(p17|p21|p28)\]|\((https://andrewbaker\.ninja/[^)\s]+)\)")
+FOLDS = {"’": "'", "‘": "'", "“": '"', "”": '"', " ": " ", " ": " ",
+         "‐": "-", "‑": "-", "‒": "-", "–": "-", "—": "-", "−": "-"}
 
 
-class _TextExtractor(html.parser.HTMLParser):
-    """Collect visible text, skipping scripts and styles."""
+class TextExtractor(html.parser.HTMLParser):
+    """Visible text, with a space at block boundaries and none inside inline tags."""
 
     def __init__(self) -> None:
         super().__init__(convert_charrefs=True)
-        self.parts: list = []
+        self.parts: list[str] = []
         self._skip = 0
 
     def handle_starttag(self, tag, attrs):
         if tag in SKIP_TAGS:
             self._skip += 1
+        elif tag in BLOCK_TAGS:
+            self.parts.append(" ")
 
     def handle_endtag(self, tag):
         if tag in SKIP_TAGS and self._skip:
             self._skip -= 1
+        elif tag in BLOCK_TAGS:
+            self.parts.append(" ")
 
     def handle_data(self, data):
         if not self._skip:
@@ -52,54 +77,102 @@ class _TextExtractor(html.parser.HTMLParser):
 
 
 def normalise(text: str) -> str:
-    """Fold typographic quotes and whitespace, and lowercase, so only words matter."""
-    for curly, straight in (("’", "'"), ("‘", "'"), ("“", '"'), ("”", '"')):
-        text = text.replace(curly, straight)
-    return re.sub(r"\s+", " ", text).strip().lower()
+    """Fold typographic quotes, dashes and spaces, then lowercase, so only words matter."""
+    folded = "".join(FOLDS.get(ch, ch) for ch in text)
+    return re.sub(r"\s+", " ", folded).strip().lower()
 
 
-def fetch_text(url: str) -> str:
-    request = urllib.request.Request(url, headers={"User-Agent": USER_AGENT})
-    with urllib.request.urlopen(request, timeout=30) as response:
-        page = response.read().decode("utf-8", errors="replace")
-    extractor = _TextExtractor()
+def page_text(page: str) -> str:
+    extractor = TextExtractor()
     extractor.feed(page)
-    return normalise(" ".join(extractor.parts))
+    return normalise("".join(extractor.parts))
 
 
-def quotations(markdown: str) -> list:
-    """Double-quoted passages of MIN_WORDS or more words, outside fenced code blocks."""
-    prose = re.sub(r"```.*?```", " ", markdown, flags=re.S)
-    prose = re.sub(r"\s+", " ", prose)
-    found = (m.group(1) for m in re.finditer(r'"([^"]*)"', prose))
-    return [q for q in found if len(q.split()) >= MIN_WORDS]
+def fetch_post(key: str) -> str:
+    """The normalised text of one post; raises ValueError when the page is not the post."""
+    request = urllib.request.Request(POSTS[key], headers={"User-Agent": USER_AGENT})
+    with urllib.request.urlopen(request, timeout=30) as response:
+        text = page_text(response.read().decode("utf-8", errors="replace"))
+    if TITLES[key] not in text:
+        raise ValueError(f"{POSTS[key]} did not return the post (its title is missing)")
+    return text
 
 
-def markdown_files(root: Path) -> list:
-    files = [root / "README.md", root / "PLAYBOOK.md"]
-    files += sorted((root / "docs").rglob("*.md"))
-    return [f for f in files if f.is_file()]
+def link_key(match: re.Match) -> Optional[str]:
+    if match.group(1):
+        return match.group(1)
+    url = match.group(2)
+    return next((key for key, post in POSTS.items() if url.startswith(post)), None)
 
 
-def file_quotations(root: Path, path: Path) -> list:
-    """(relative path, quotation) pairs for one Markdown file."""
-    rel = path.relative_to(root)
-    return [(rel, q) for q in quotations(path.read_text(encoding="utf-8"))]
+def attribution(paragraph: str, start: int, end: int) -> Optional[str]:
+    """The post a quotation links to: the first post link after it, else the last before it."""
+    links = [(m.start(), link_key(m)) for m in LINK_RE.finditer(paragraph)]
+    links = [(pos, key) for pos, key in links if key]
+    after = [key for pos, key in links if pos >= end]
+    before = [key for pos, key in links if pos < start]
+    if after:
+        return after[0]
+    return before[-1] if before else None
+
+
+def paragraphs(markdown: str) -> list[str]:
+    """Prose paragraphs, with every table row as its own paragraph and code blocks removed."""
+    prose = re.sub(r"```.*?```", "\n\n", markdown, flags=re.S)
+    result: list[str] = []
+    for block in re.split(r"\n\s*\n", prose):
+        rows = [line for line in block.splitlines() if line.lstrip().startswith("|")]
+        result.extend(rows if rows else [block])
+    return [re.sub(r"\s+", " ", p) for p in result]
+
+
+def _passage(match: re.Match) -> str:
+    return match.group(1) if match.group(1) is not None else (match.group(2) or "")
+
+
+def paragraph_quotations(para: str) -> list[tuple[str, Optional[str]]]:
+    """(passage, linked post key) for each long-enough quotation in one paragraph."""
+    matches = [m for m in QUOTE_RE.finditer(para) if len(_passage(m).split()) >= MIN_WORDS]
+    return [(_passage(m), attribution(para, m.start(), m.end())) for m in matches]
+
+
+def quotations(markdown: str) -> list[tuple[str, Optional[str]]]:
+    """(passage, linked post key) for every quotation of MIN_WORDS or more words."""
+    return [pair for para in paragraphs(markdown) for pair in paragraph_quotations(para)]
+
+
+def verdict(passage: str, key: Optional[str], posts: dict) -> str:
+    if key is None:
+        return "NO LINK"
+    return "OK" if normalise(passage) in posts[key] else "MISSING"
+
+
+def markdown_files(root: Path) -> list[Path]:
+    skip = ("/.git/", "/tests/fixtures/", "/node_modules/")
+    return sorted(p for p in root.rglob("*.md") if not any(s in p.as_posix() for s in skip))
+
+
+def report(root: Path, posts: dict) -> int:
+    """Print one line per quotation and return how many were not verified."""
+    rows = [(path, passage, key) for path in markdown_files(root)
+            for passage, key in quotations(path.read_text(encoding="utf-8"))]
+    failures = 0
+    for path, passage, key in rows:
+        result = verdict(passage, key, posts)
+        failures += result != "OK"
+        print(f"{result:<7} {path.relative_to(root)} [{key or '-'}]: {passage}")
+    print(f"{len(rows)} quotation(s) checked, {failures} not verified")
+    return failures
 
 
 def main() -> int:
     root = Path(__file__).resolve().parent.parent
     try:
-        corpus = " ".join(fetch_text(url) for url in POSTS)
-    except OSError as exc:
-        print(f"could not fetch a post: {exc}", file=sys.stderr)
+        posts = {key: fetch_post(key) for key in POSTS}
+    except (OSError, ValueError) as exc:
+        print(f"could not read a post: {exc}", file=sys.stderr)
         return 2
-    pairs = list(chain.from_iterable(file_quotations(root, p) for p in markdown_files(root)))
-    missing = [(rel, q) for rel, q in pairs if normalise(q) not in corpus]
-    for rel, quote in pairs:
-        print(f"{'MISSING' if (rel, quote) in missing else 'OK     '} {rel}: {quote}")
-    print(f"{len(pairs)} quotations, {len(missing)} missing")
-    return 1 if missing else 0
+    return 1 if report(root, posts) else 0
 
 
 if __name__ == "__main__":
