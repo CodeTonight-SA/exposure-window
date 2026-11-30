@@ -34,12 +34,17 @@ runs:
         EW_REPORT_ONLY: ${{ inputs.report-only }}
         EW_SARIF: ${{ inputs.sarif-file }}
         EW_RUN: ${{ github.action_path }}/skills/exposure-window/scripts/run.py
+      # GitHub runs this with bash -eo pipefail, so every run of the check is guarded with
+      # "|| var=$?". The SARIF report is written first, because a later step uploads it.
+      # The summary run is report-only, so a non-zero exit there is a usage error or a
+      # crash, never a finding, and it fails the step whatever report-only says.
       run: |
         PY="$(command -v python3 || command -v python)"
-        "$PY" "$EW_RUN" check "$EW_PATH" --no-host --format markdown --report-only >> "$GITHUB_STEP_SUMMARY"
         rc=0
         "$PY" "$EW_RUN" check "$EW_PATH" --no-host --format sarif > "$EW_SARIF" || rc=$?
         echo "sarif-file=$EW_SARIF" >> "$GITHUB_OUTPUT"
-        if [ "$rc" -eq 2 ]; then exit 2; fi
+        summary_rc=0
+        "$PY" "$EW_RUN" check "$EW_PATH" --no-host --format markdown --report-only >> "$GITHUB_STEP_SUMMARY" || summary_rc=$?
+        if [ "$summary_rc" -ne 0 ]; then exit "$summary_rc"; fi
         if [ "$EW_REPORT_ONLY" = "true" ]; then exit 0; fi
         exit "$rc"

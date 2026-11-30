@@ -18,14 +18,22 @@ jobs:
   check:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
       - id: exposure
         uses: CodeTonight-SA/exposure-window@v0.1.0
-      - uses: github/codeql-action/upload-sarif@v4
+      - uses: github/codeql-action/upload-sarif@915412ff23e8b7659517e607487dbeae018f2934 # v4.39.5
         with:
           sarif_file: ${{ steps.exposure.outputs.sarif-file }}
+```
+
+The two outside actions are pinned to a full commit, so a tag moved later
+cannot change what runs. Pin this one the same way once you have read the
+release you want; this prints the commit behind a tag:
+
+```bash
+gh api repos/CodeTonight-SA/exposure-window/commits/v0.1.0 --jq .sha
 ```
 
 `fetch-depth: 0` gives the check the git history it needs to see how long each
