@@ -1,0 +1,3 @@
+# Paths `exposure-window check` skips in this repository, one glob per line.
+# The test fixtures plant fake findings on purpose.
+tests/fixtures/*

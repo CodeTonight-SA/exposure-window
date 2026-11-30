@@ -1,0 +1,33 @@
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "exposure-window"
+version = "0.1.0"
+description = "Read-only checks, a scorecard and a six-month plan built on Andrew Baker's defence advice. Not endorsed by Andrew Baker or Capitec."
+readme = "README.md"
+license = { text = "MIT" }
+requires-python = ">=3.9"
+authors = [{ name = "CodeTonight SA" }]
+keywords = ["security", "exposure window", "patching", "containment", "ai agent skill"]
+classifiers = [
+    "Development Status :: 3 - Alpha",
+    "Environment :: Console",
+    "Intended Audience :: System Administrators",
+    "License :: OSI Approved :: MIT License",
+    "Operating System :: OS Independent",
+    "Programming Language :: Python :: 3",
+    "Topic :: Security",
+]
+dependencies = []
+
+[project.scripts]
+exposure-window = "exposure_window.cli:main"
+
+[project.urls]
+Homepage = "https://github.com/CodeTonight-SA/exposure-window"
+Source = "https://github.com/CodeTonight-SA/exposure-window"
+
+[tool.setuptools.packages.find]
+include = ["exposure_window*"]

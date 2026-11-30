@@ -41,6 +41,49 @@ weakness becoming exploitable to it being neutralised, reported as a median, a
 - [docs/sources.md](docs/sources.md): his posts, and the primary reports he
   cites
 
+## Check a repository
+
+The command needs Python 3.9 or later and nothing else. From a clone of this
+repository:
+
+```bash
+python3 -m exposure_window check /path/to/your/repo
+```
+
+Each finding says why it matters, when it is done and what to do next. A run
+exits 0 when nothing needs action, 1 when a finding does, and 2 for a usage
+error. Useful options:
+
+- `--format json` or `--format markdown` for a machine-readable or shareable
+  report;
+- `--no-host` to skip the checks on this machine, for example in CI;
+- `--report-only` to always exit 0, so you can add the check to CI before you
+  are ready to enforce it.
+
+A finding is one of four kinds. **FAIL** means the evidence shows a gap.
+**CHECK** means the scan saw something that is often a gap but cannot be sure.
+**PASS** means the scan found what the control needs. **NOT MEASURED** means
+the scan cannot see it, and it never guesses.
+
+### What `check` reads
+
+| Control | What `check` looks at |
+|---|---|
+| 1. Edge | Terraform rules that serve ports 80 or 443 to the whole internet, and whether the code defines an edge or web application firewall |
+| 2. Egress | Terraform rules that allow all outbound traffic, Kubernetes default-deny egress policies, and a security service edge client on this machine |
+| 3. Patch | Dependabot or Renovate update schedules, how long each lockfile has gone unchanged in git, images with no version or digest, and automatic updates on this machine |
+| 4. Blast radius | Wildcard permissions, long-lived keys created in code, instance metadata version 1, administrative and database ports open to the internet, privileged or host-network containers, secrets in code, and plaintext cloud keys on this machine |
+| 5. Response | Runbooks with an undo step, threat detection in cloud code, an EDR agent on this machine, and the age of the last containment drill |
+| 6. Recovery | Object lock or vault lock on backups in code, and the age of the last successful restore drill |
+
+It reads Terraform for AWS, Azure and Google Cloud, Kubernetes manifests,
+Compose files and Dockerfiles, and checks CloudFormation for wildcard
+permissions and instance metadata settings. A secret is reported as a short
+digest with its file and line, never as its value. Cloud keys on this machine
+are counted, never read out. Inside a git checkout it reads the files git
+would track; list any others to skip in `.exposure-window-ignore`, one glob per
+line.
+
 ## What this kit does not do
 
 - It changes nothing. Every command reads, and none of them fixes, blocks or
