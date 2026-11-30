@@ -119,13 +119,16 @@ class ActionManifestTests(unittest.TestCase):
 class ActionScriptTests(unittest.TestCase):
     """The action's script, run the way GitHub runs a composite bash step: bash -eo pipefail."""
 
-    def _run(self, target: Path, report_only: str, sarif: str = "out.sarif"):
+    def _run(self, target: Path, report_only: str, sarif: str = "out.sarif", run: str = ""):
         holder = tempfile.TemporaryDirectory()
         self.addCleanup(holder.cleanup)
         tmp = Path(holder.name)
         (tmp / "a-file").write_text("", encoding="utf-8")
+        if run:
+            (tmp / "fake_run.py").write_text(run, encoding="utf-8")
         env = dict(os.environ, EW_PATH=str(target), EW_REPORT_ONLY=report_only, EW_SARIF=str(tmp / sarif),
-                   EW_RUN=str(SKILL / "scripts" / "run.py"), GITHUB_OUTPUT=str(tmp / "output"),
+                   EW_RUN=str(tmp / "fake_run.py") if run else str(SKILL / "scripts" / "run.py"),
+                   GITHUB_OUTPUT=str(tmp / "output"),
                    GITHUB_STEP_SUMMARY=str(tmp / "summary.md"))
         out = subprocess.run(["bash", "--noprofile", "--norc", "-eo", "pipefail", "-c", action_script()],
                              env=env, capture_output=True, text=True, check=False)
@@ -160,8 +163,15 @@ class ActionScriptTests(unittest.TestCase):
 
     def test_a_report_path_that_cannot_be_written_fails_and_names_no_report(self):
         rc, tmp = self._run(FIXTURES / "insecure", "true", sarif="a-file/out.sarif")
-        self.assertNotEqual(rc, 0)
+        self.assertEqual(rc, 2)
         self.assertFalse((tmp / "output").exists())
+
+    def test_a_check_that_crashes_mid_report_names_no_report(self):
+        crash = 'import sys\nprint("{\\"runs\\": [")\nsys.exit(1)\n'
+        rc, tmp = self._run(FIXTURES / "insecure", "true", run=crash)
+        self.assertEqual(rc, 2)
+        self.assertFalse((tmp / "output").exists())
+        self.assertFalse((tmp / "out.sarif").exists())
 
 
 class _InstallerContract:
@@ -292,12 +302,15 @@ class ShellInstallerTests(_InstallerContract, _InstallerTargetsContract, unittes
 class PowerShellInstallerTests(_InstallerContract, _InstallerTargetsContract, unittest.TestCase):
     APPLY = "-Apply"
 
+    @classmethod
+    def setUpClass(cls):
+        if PWSH is None:
+            raise AssertionError("pwsh is missing on this GitHub runner, so the Windows installer went untested")
+
     def _only(self, value: str) -> list:
         return ["-Only", value]
 
     def _invoke(self, home: Path, args: list, env=None) -> subprocess.CompletedProcess:
-        if PWSH is None:
-            self.fail("pwsh is missing on this GitHub runner, so the Windows installer went untested")
         command = [PWSH, "-NoLogo", "-NoProfile", "-NonInteractive", "-File", str(ROOT / "install.ps1"),
                    "-HomeDir", str(home), *args]
         return subprocess.run(command, capture_output=True, text=True, env=dict(os.environ, **(env or {})), check=False)

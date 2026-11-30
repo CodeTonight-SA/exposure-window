@@ -66,6 +66,10 @@ The full lists are at the end of each post.
 
 ## His own open-source tools
 
+His public repositories are at
+[github.com/andrewbakercloudscale](https://github.com/andrewbakercloudscale).
+These four are the ones the kit refers to:
+
 | Tool | Licence | What it does, in its own words |
 |---|---|---|
 | [sg-tightener](https://github.com/andrewbakercloudscale/sg-tightener) | MIT | Least-privilege AWS security groups from VPC flow logs |

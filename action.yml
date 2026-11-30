@@ -48,14 +48,18 @@ runs:
         PY="$(command -v python3 || command -v python || true)"
         if [ -z "$PY" ]; then echo "exposure-window: the runner needs Python 3.9 or later" >&2; exit 2; fi
         sarif_tmp="$(mktemp)"
+        # Remove only the temporary report this step made, if it is still there.
+        trap 'if [ -n "${sarif_tmp:-}" ] && [ -e "$sarif_tmp" ]; then rm -f -- "$sarif_tmp"; fi' EXIT
         rc=0
         "$PY" "$EW_RUN" check "$EW_PATH" --no-host --format sarif > "$sarif_tmp" || rc=$?
-        if [ "$rc" -eq 2 ] || [ ! -s "$sarif_tmp" ]; then
-          echo "exposure-window: the check wrote no SARIF report" >&2
+        if [ "$rc" -eq 2 ] || ! "$PY" -c "import json, sys; json.load(open(sys.argv[1], encoding='utf-8'))" "$sarif_tmp" 2>/dev/null; then
+          echo "exposure-window: the check wrote no valid SARIF report" >&2
           exit 2
         fi
-        mkdir -p "$(dirname "$EW_SARIF")"
-        mv "$sarif_tmp" "$EW_SARIF"
+        if ! mkdir -p "$(dirname "$EW_SARIF")" || ! mv "$sarif_tmp" "$EW_SARIF"; then
+          echo "exposure-window: cannot write the SARIF report to $EW_SARIF" >&2
+          exit 2
+        fi
         echo "sarif-file=$EW_SARIF" >> "$GITHUB_OUTPUT"
         summary_rc=0
         "$PY" "$EW_RUN" check "$EW_PATH" --no-host --format markdown --report-only >> "$GITHUB_STEP_SUMMARY" || summary_rc=$?

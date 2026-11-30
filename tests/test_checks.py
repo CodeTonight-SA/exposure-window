@@ -126,10 +126,14 @@ class NoDrillLogTests(unittest.TestCase):
                                   "recovery.restore-not-recorded": "not_measured"})
 
 
-def to_crlf(root):
-    """Rewrite every file under root with Windows line endings."""
+def to_endings(root, ending: bytes):
+    """Rewrite every file under root with the given line ending (CRLF for Windows, CR for old Macs)."""
     for path in (p for p in root.rglob("*") if p.is_file()):
-        path.write_bytes(path.read_bytes().replace(b"\r\n", b"\n").replace(b"\n", b"\r\n"))
+        path.write_bytes(path.read_bytes().replace(b"\r\n", b"\n").replace(b"\n", ending))
+
+
+def to_crlf(root):
+    to_endings(root, b"\r\n")
 
 
 class WindowsLineEndingTests(unittest.TestCase):
@@ -140,6 +144,15 @@ class WindowsLineEndingTests(unittest.TestCase):
         self.addCleanup(holder.cleanup)
         lf_lines = load_repo(root).text("infra/main.tf").count("\n")
         to_crlf(root)
+        text = load_repo(root).text("infra/main.tf")
+        self.assertNotIn("\r", text)
+        self.assertEqual(text.count("\n"), lf_lines)
+
+    def test_old_mac_line_endings_read_as_newlines_too(self):
+        holder, root = fixture_repo("insecure", now_utc())
+        self.addCleanup(holder.cleanup)
+        lf_lines = load_repo(root).text("infra/main.tf").count("\n")
+        to_endings(root, b"\r")
         text = load_repo(root).text("infra/main.tf")
         self.assertNotIn("\r", text)
         self.assertEqual(text.count("\n"), lf_lines)

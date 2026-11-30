@@ -9,7 +9,8 @@
   Trivy, gitleaks or osv-scanner, and CIS CSAT scores controls by interview.
   The new part is his six-month programme and exposure window as one skill for
   every tool. Searched GitHub, agent-skill registries and the web on 2026-11-30.
-- **Proof:** it never prints a secret it finds. Check: this prints `0`.
+- **Proof:** it never prints a secret it finds. Check: this prints `0` (grep
+  then exits 1, which here means no secret was found).
 
   ```bash
   python3 -m exposure_window check tests/fixtures/insecure --no-host --format json | grep -c -F -f tests/fixtures/planted-secrets.txt
@@ -31,8 +32,8 @@
 - **Price:** free (MIT). A paid service around it is a separate decision for the maintainers.
 - **Stranger test:** five people outside CodeTonight, each on a different AI
   tool, get only the repository link. Pass: at least four install it and get a
-  check and a scorecard with no help, by 2027-01-31. Kill: two or fewer.
-  Registered as H1091 in the maintainers' hypothesis ledger.
+  check and a scorecard with no help by 2027-01-31, each by their own report.
+  Kill: two or fewer. Registered as H1091 in the maintainers' hypothesis ledger.
 - **Not claimed:** that a pass proves a control works; that it finds every
   secret or weakness; that it replaces the scanners above; any review or
   endorsement by Andrew Baker or Capitec.

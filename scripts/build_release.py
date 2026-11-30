@@ -78,7 +78,7 @@ def main(argv=None) -> int:
     parser.add_argument("--notes", metavar="TAG", help="print the CHANGELOG.md section for TAG and stop")
     args = parser.parse_args(argv)
     if args.notes:
-        notes = notes_for(args.notes.lstrip("v"), (ROOT / "CHANGELOG.md").read_text(encoding="utf-8"))
+        notes = notes_for(args.notes.removeprefix("v"), (ROOT / "CHANGELOG.md").read_text(encoding="utf-8"))
         if not notes:
             print(f"build_release: CHANGELOG.md has no section for {args.notes}", file=sys.stderr)
             return 2
