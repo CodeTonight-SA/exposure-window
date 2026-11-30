@@ -24,7 +24,8 @@ ONLY=""
 STAGE=""
 # Backups live outside every skill folder: a copy left beside the skill would load as a second skill.
 BACKUP_ROOT="$HOME/.exposure-window/backups"
-trap 'rm -rf "${STAGE:-}"' EXIT
+# Remove only a staging folder this run created; never run rm on an empty or unset path.
+trap 'if [ -n "${STAGE:-}" ]; then rm -rf -- "$STAGE"; fi' EXIT
 
 # The help text is the comment block at the top of this file, so the two cannot drift apart.
 usage() {
@@ -120,7 +121,7 @@ copy_skill() {
     mv "$tmp_dest" "$dest"
     echo "  copied the skill to $dest"
   fi
-  rm -rf "$STAGE"
+  rm -rf -- "$STAGE"
   STAGE=""
 }
 

@@ -39,6 +39,11 @@ runs:
       # The summary run is report-only, so a non-zero exit there is a usage error or a
       # crash, never a finding, and it fails the step whatever report-only says.
       run: |
+        case "$EW_REPORT_ONLY" in
+          true|True|TRUE) report_only=1 ;;
+          false|False|FALSE) report_only=0 ;;
+          *) echo "exposure-window: report-only must be true or false" >&2; exit 2 ;;
+        esac
         PY="$(command -v python3 || command -v python)"
         rc=0
         "$PY" "$EW_RUN" check "$EW_PATH" --no-host --format sarif > "$EW_SARIF" || rc=$?
@@ -46,5 +51,5 @@ runs:
         summary_rc=0
         "$PY" "$EW_RUN" check "$EW_PATH" --no-host --format markdown --report-only >> "$GITHUB_STEP_SUMMARY" || summary_rc=$?
         if [ "$summary_rc" -ne 0 ]; then exit "$summary_rc"; fi
-        if [ "$EW_REPORT_ONLY" = "true" ]; then exit 0; fi
+        if [ "$report_only" -eq 1 ]; then exit 0; fi
         exit "$rc"

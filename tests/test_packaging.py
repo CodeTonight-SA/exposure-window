@@ -19,6 +19,16 @@ MANIFESTS = (".claude-plugin/plugin.json", ".codex-plugin/plugin.json", "gemini-
 NO_ENDORSEMENT = "not reviewed or endorsed by andrew baker or capitec"
 HAS_BASH = os.name != "nt" and shutil.which("bash") is not None
 PWSH = shutil.which("pwsh")
+ACTION_REF_RE = re.compile(r"CodeTonight-SA/exposure-window@(v[0-9][^\s`]*)")
+# A stand-in for the codex command: it logs each call and lists the plugin with the status in $STUB_STATUS.
+STUB_CODEX = """#!/bin/sh
+echo "$*" >> "$STUB_LOG"
+case "$*" in
+  "plugin add"*) exit "${STUB_ADD_EXIT:-0}" ;;
+  "plugin list") printf 'PLUGIN  STATUS  VERSION  SOURCE\\nexposure-window@exposure-window  %s  0.1.0  ./\\n' "$STUB_STATUS" ;;
+  "plugin marketplace list") printf 'MARKETPLACE  ROOT\\nexposure-window  ./\\n' ;;
+esac
+"""
 
 
 def frontmatter(path: Path) -> dict:
@@ -34,7 +44,10 @@ def load_json(relative: str) -> dict:
 def action_script() -> str:
     """The run: block of action.yml, dedented, read without a YAML library."""
     lines = (ROOT / "action.yml").read_text(encoding="utf-8").splitlines()
-    start = next(i for i, line in enumerate(lines) if line.strip() == "run: |")
+    starts = [i for i, line in enumerate(lines) if line.strip() == "run: |"]
+    if len(starts) != 1:
+        raise AssertionError(f"action.yml has {len(starts)} 'run: |' blocks; this helper reads exactly one")
+    start = starts[0]
     indent = len(lines[start]) - len(lines[start].lstrip())
     body = []
     for line in lines[start + 1:]:
@@ -61,6 +74,11 @@ class ManifestTests(unittest.TestCase):
         meta = frontmatter(SKILL / "SKILL.md")
         self.assertEqual(meta["name"].strip(), SKILL.name)
         self.assertIn("Read-only", meta["description"])
+
+    def test_every_pinned_action_reference_names_this_version(self):
+        docs = [ROOT / "README.md", *sorted((ROOT / "docs").rglob("*.md"))]
+        refs = {ref for doc in docs for ref in ACTION_REF_RE.findall(doc.read_text(encoding="utf-8"))}
+        self.assertEqual(refs, {f"v{__version__}"})
 
     def test_every_description_carries_the_no_endorsement_line(self):
         texts = [(ROOT / m).read_text(encoding="utf-8").lower() for m in MANIFESTS]
@@ -122,6 +140,11 @@ class ActionScriptTests(unittest.TestCase):
         rc, _ = self._run(FIXTURES / "insecure", "false")
         self.assertEqual(rc, 1)
 
+    def test_a_report_only_value_other_than_true_or_false_is_refused(self):
+        rc, tmp = self._run(FIXTURES / "insecure", "yes")
+        self.assertEqual(rc, 2)
+        self.assertFalse((tmp / "out.sarif").exists())
+
     def test_a_missing_folder_fails_even_in_report_only_mode(self):
         rc, tmp = self._run(ROOT / "no-such-folder", "true")
         self.assertEqual(rc, 2)
@@ -136,13 +159,21 @@ class _InstallerContract:
     def _only(self, value: str) -> list:
         raise NotImplementedError
 
-    def _invoke(self, home: Path, args: list) -> subprocess.CompletedProcess:
+    def _invoke(self, home: Path, args: list, env=None) -> subprocess.CompletedProcess:
         raise NotImplementedError
 
-    def _run_ok(self, home: Path, *args: str) -> str:
-        out = self._invoke(home, list(args))
+    def _run_ok(self, home: Path, *args: str, env=None) -> str:
+        out = self._invoke(home, list(args), env)
         self.assertEqual(out.returncode, 0, out.stderr)
         return out.stdout
+
+    def _stub_codex(self, folder: Path) -> dict:
+        """Put a stand-in codex first on PATH; returns the environment that uses it."""
+        stub = folder / "bin" / "codex"
+        stub.parent.mkdir()
+        stub.write_text(STUB_CODEX, encoding="utf-8")
+        stub.chmod(0o755)
+        return {"PATH": f"{stub.parent}{os.pathsep}{os.environ['PATH']}", "STUB_LOG": str(folder / "calls.log")}
 
     def test_dry_run_changes_nothing(self):
         with tempfile.TemporaryDirectory() as home:
@@ -177,6 +208,24 @@ class _InstallerContract:
             self.assertEqual(out.returncode, 2)
             self.assertFalse((Path(home) / ".agents").exists())
 
+    @unittest.skipIf(os.name == "nt", "the stand-in codex is a shell script")
+    def test_codex_is_left_alone_when_installed_and_added_when_not(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            env = self._stub_codex(Path(tmp))
+            kept = self._run_ok(Path(tmp), self.APPLY, *self._only("codex"), env=dict(env, STUB_STATUS="installed, enabled"))
+            added = self._run_ok(Path(tmp), *self._only("codex"), env=dict(env, STUB_STATUS="not installed"))
+            calls = (Path(tmp) / "calls.log").read_text(encoding="utf-8")
+        self.assertIn("already installed", kept)
+        self.assertIn("would run: codex plugin add exposure-window@exposure-window", added)
+        self.assertNotIn("plugin add", calls)
+
+    @unittest.skipIf(os.name == "nt", "the stand-in codex is a shell script")
+    def test_a_failed_install_step_fails_the_run(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            env = dict(self._stub_codex(Path(tmp)), STUB_STATUS="not installed", STUB_ADD_EXIT="3")
+            out = self._invoke(Path(tmp), [self.APPLY, *self._only("codex")], env)
+        self.assertNotEqual(out.returncode, 0)
+
     def test_an_empty_target_list_is_refused(self):
         with tempfile.TemporaryDirectory() as home:
             out = self._invoke(Path(home), [self.APPLY, *self._only("")])
@@ -191,9 +240,9 @@ class ShellInstallerTests(_InstallerContract, unittest.TestCase):
     def _only(self, value: str) -> list:
         return ["--only", value]
 
-    def _invoke(self, home: Path, args: list) -> subprocess.CompletedProcess:
+    def _invoke(self, home: Path, args: list, env=None) -> subprocess.CompletedProcess:
         return subprocess.run(["bash", str(ROOT / "install.sh"), *args], capture_output=True, text=True,
-                              env=dict(os.environ, HOME=str(home)), check=False)
+                              env=dict(os.environ, HOME=str(home), **(env or {})), check=False)
 
     def test_help_is_the_header_comment_only(self):
         with tempfile.TemporaryDirectory() as home:
@@ -221,10 +270,10 @@ class PowerShellInstallerTests(_InstallerContract, unittest.TestCase):
     def _only(self, value: str) -> list:
         return ["-Only", value]
 
-    def _invoke(self, home: Path, args: list) -> subprocess.CompletedProcess:
+    def _invoke(self, home: Path, args: list, env=None) -> subprocess.CompletedProcess:
         command = [PWSH, "-NoLogo", "-NoProfile", "-NonInteractive", "-File", str(ROOT / "install.ps1"),
                    "-HomeDir", str(home), *args]
-        return subprocess.run(command, capture_output=True, text=True, check=False)
+        return subprocess.run(command, capture_output=True, text=True, env=dict(os.environ, **(env or {})), check=False)
 
 
 if __name__ == "__main__":

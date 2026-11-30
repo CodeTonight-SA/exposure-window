@@ -44,20 +44,28 @@ function Invoke-Step([string[]]$Command) {
     if ($Apply) {
         Write-Output "  running: $($Command -join ' ')"
         $rest = @($Command | Select-Object -Skip 1)
+        $global:LASTEXITCODE = 0
         & $Command[0] @rest
+        # A failed native command does not stop PowerShell, so stop here, as install.sh does.
+        if ($LASTEXITCODE -ne 0) {
+            [Console]::Error.WriteLine("install.ps1: '$($Command -join ' ')' failed with exit code $LASTEXITCODE")
+            exit $LASTEXITCODE
+        }
     } else {
         Write-Output "  would run: $($Command -join ' ')"
     }
 }
 
 function Get-TreeHash([string]$Folder) {
-    # One hash over every file's relative path and contents, ignoring __pycache__.
+    # One hash over every folder and file, by relative path and contents, ignoring __pycache__,
+    # so it sees the same differences as install.sh's diff -r, empty folders and hidden files included.
     $root = (Get-Item -LiteralPath $Folder).FullName.TrimEnd('\', '/')
-    $files = Get-ChildItem -LiteralPath $root -Recurse -File |
+    $items = Get-ChildItem -LiteralPath $root -Recurse -Force |
         Where-Object { $_.FullName -notmatch '__pycache__' } | Sort-Object FullName
-    $lines = foreach ($file in $files) {
-        $relative = $file.FullName.Substring($root.Length).Replace('\', '/')
-        "$relative $((Get-FileHash -Algorithm SHA256 -LiteralPath $file.FullName).Hash)"
+    $lines = foreach ($item in $items) {
+        $relative = $item.FullName.Substring($root.Length).Replace('\', '/')
+        if ($item.PSIsContainer) { "$relative/" }
+        else { "$relative $((Get-FileHash -Algorithm SHA256 -LiteralPath $item.FullName).Hash)" }
     }
     return ($lines -join "`n")
 }
@@ -66,7 +74,7 @@ function New-Stage {
     # The skill folder with its own copy of the package, so it works without the repository.
     $stage = Join-Path ([System.IO.Path]::GetTempPath()) ("$Name-" + [guid]::NewGuid().ToString("N"))
     New-Item -ItemType Directory -Path (Join-Path $stage "vendor") -Force | Out-Null
-    Get-ChildItem -LiteralPath (Join-Path $Here "skills/$Name") | Copy-Item -Destination $stage -Recurse -Force
+    Get-ChildItem -LiteralPath (Join-Path $Here "skills/$Name") -Force | Copy-Item -Destination $stage -Recurse -Force
     Copy-Item -LiteralPath (Join-Path $Here "exposure_window") -Destination (Join-Path $stage "vendor") -Recurse -Force
     Get-ChildItem -LiteralPath $stage -Recurse -Directory -Filter "__pycache__" | Remove-Item -Recurse -Force
     return $stage
