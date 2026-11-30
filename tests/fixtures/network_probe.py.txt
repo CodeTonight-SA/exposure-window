@@ -1,0 +1,4 @@
+"""A sample module for tests/test_guards.py: it imports a network module, so the guard must notice."""
+import socket
+
+ADDRESS = socket.AF_INET
