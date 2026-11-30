@@ -18,9 +18,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Callable, Dict, List, Optional, Sequence, Tuple
 
-from ..model import CHECK, FAIL, NOT_MEASURED, PASS, Finding
-
-THIS_MACHINE = "this machine"
+from ..model import CHECK, FAIL, NOT_MEASURED, PASS, THIS_MACHINE, Finding
 Runner = Callable[[Sequence[str]], Optional[str]]
 
 # Process-name fragments, lower case. A missing product is a missed detection,

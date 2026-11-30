@@ -92,6 +92,25 @@ class DrillLogTests(unittest.TestCase):
         self.assertEqual(drills._restore(rows, now, "log").id, "recovery.restore-not-recorded")
 
 
+class ContainmentDrillTests(unittest.TestCase):
+    NOW = datetime(2026, 11, 30, tzinfo=timezone.utc)
+
+    def latest(self, result, minutes):
+        rows = [drills.Drill(datetime(2026, 11, 20, tzinfo=timezone.utc), "containment", "payments", minutes, result)]
+        return drills._containment(rows, self.NOW, "log")
+
+    def test_a_failed_recent_drill_needs_action(self):
+        self.assertEqual((self.latest("fail", 9).id, self.latest("fail", 9).status), ("response.drill-failed", "check"))
+
+    def test_a_slow_recent_drill_misses_the_15_minute_target(self):
+        finding = self.latest("pass", 45)
+        self.assertEqual((finding.id, finding.status), ("response.drill-slow", "check"))
+        self.assertIn("45 minutes", finding.title)
+
+    def test_a_fast_passing_recent_drill_passes(self):
+        self.assertEqual(self.latest("pass", 12).id, "response.drill-recent")
+
+
 class FileListingTests(unittest.TestCase):
     def test_ignore_file_and_dependency_folders_are_skipped(self):
         with tempfile.TemporaryDirectory() as tmp:
