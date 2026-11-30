@@ -1,0 +1,54 @@
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: read
+
+jobs:
+  release:
+    name: Build, attest and publish
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write # create the release
+      id-token: write # sign the build provenance attestation
+      attestations: write # store the attestation
+    steps:
+      # A release is published only from the public repository, where attestations are
+      # available. A tag pushed while private fails here, loudly, instead of skipping.
+      - name: Refuse a release from a private repository
+        if: ${{ github.event.repository.private }}
+        run: |
+          echo "::error::Make the repository public before tagging a release."
+          exit 1
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.13"
+      - name: Unit tests
+        run: python -m unittest discover -s tests
+      - name: Build the release files and SHA256SUMS
+        env:
+          TAG: ${{ github.ref_name }}
+        run: |
+          python -m pip wheel --no-deps --wheel-dir dist .
+          python scripts/build_release.py --out dist --tag "$TAG"
+      - id: attest
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-path: |
+            dist/*.whl
+            dist/*.zip
+            dist/*.tar.gz
+            dist/SHA256SUMS
+      - name: Publish the GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+          ATTESTATION_URL: ${{ steps.attest.outputs.attestation-url }}
+        run: |
+          python scripts/build_release.py --notes "$TAG" > release-notes.md
+          printf '\nBuild provenance attestation: %s\n' "$ATTESTATION_URL" >> release-notes.md
+          gh release create "$TAG" dist/* --verify-tag --title "exposure-window $TAG" --notes-file release-notes.md

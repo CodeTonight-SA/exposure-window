@@ -19,6 +19,8 @@ MANIFESTS = (".claude-plugin/plugin.json", ".codex-plugin/plugin.json", "gemini-
 NO_ENDORSEMENT = "not reviewed or endorsed by andrew baker or capitec"
 HAS_BASH = os.name != "nt" and shutil.which("bash") is not None
 PWSH = shutil.which("pwsh")
+# GitHub's hosted runners all have PowerShell 7, so there a missing pwsh is a failure, not a skip.
+IN_GITHUB_ACTIONS = os.environ.get("GITHUB_ACTIONS") == "true"
 ACTION_REF_RE = re.compile(r"CodeTonight-SA/exposure-window@(v[0-9][^\s`]*)")
 # A stand-in for the codex command: it logs each call and lists the plugin with the status in $STUB_STATUS.
 STUB_CODEX = """#!/bin/sh
@@ -117,14 +119,19 @@ class ActionManifestTests(unittest.TestCase):
 class ActionScriptTests(unittest.TestCase):
     """The action's script, run the way GitHub runs a composite bash step: bash -eo pipefail."""
 
-    def _run(self, target: Path, report_only: str):
+    def _run(self, target: Path, report_only: str, sarif: str = "out.sarif", run: str = "",
+             flags: tuple = ("-eo", "pipefail")):
         holder = tempfile.TemporaryDirectory()
         self.addCleanup(holder.cleanup)
         tmp = Path(holder.name)
-        env = dict(os.environ, EW_PATH=str(target), EW_REPORT_ONLY=report_only, EW_SARIF=str(tmp / "out.sarif"),
-                   EW_RUN=str(SKILL / "scripts" / "run.py"), GITHUB_OUTPUT=str(tmp / "output"),
+        (tmp / "a-file").write_text("", encoding="utf-8")
+        if run:
+            (tmp / "fake_run.py").write_text(run, encoding="utf-8")
+        env = dict(os.environ, EW_PATH=str(target), EW_REPORT_ONLY=report_only, EW_SARIF=str(tmp / sarif),
+                   EW_RUN=str(tmp / "fake_run.py") if run else str(SKILL / "scripts" / "run.py"),
+                   GITHUB_OUTPUT=str(tmp / "output"),
                    GITHUB_STEP_SUMMARY=str(tmp / "summary.md"))
-        out = subprocess.run(["bash", "--noprofile", "--norc", "-eo", "pipefail", "-c", action_script()],
+        out = subprocess.run(["bash", "--noprofile", "--norc", *flags, "-c", action_script()],
                              env=env, capture_output=True, text=True, check=False)
         return out.returncode, tmp
 
@@ -145,10 +152,27 @@ class ActionScriptTests(unittest.TestCase):
         self.assertEqual(rc, 2)
         self.assertFalse((tmp / "out.sarif").exists())
 
-    def test_a_missing_folder_fails_even_in_report_only_mode(self):
+    def test_a_missing_folder_fails_even_in_report_only_mode_and_names_no_report(self):
         rc, tmp = self._run(ROOT / "no-such-folder", "true")
         self.assertEqual(rc, 2)
-        self.assertIn("sarif-file=", (tmp / "output").read_text(encoding="utf-8"))
+        self.assertFalse((tmp / "output").exists())
+
+    def test_the_report_folder_is_created(self):
+        rc, tmp = self._run(FIXTURES / "insecure", "true", sarif="reports/ci/out.sarif")
+        self.assertEqual(rc, 0)
+        self.assertTrue(json.loads((tmp / "reports" / "ci" / "out.sarif").read_text(encoding="utf-8"))["runs"])
+
+    def test_a_report_path_that_cannot_be_written_fails_and_names_no_report(self):
+        rc, tmp = self._run(FIXTURES / "insecure", "true", sarif="a-file/out.sarif")
+        self.assertEqual(rc, 2)
+        self.assertFalse((tmp / "output").exists())
+
+    def test_a_check_that_crashes_mid_report_names_no_report_even_without_pipefail(self):
+        crash = 'import sys\nprint("{\\"runs\\": [")\nsys.exit(1)\n'
+        rc, tmp = self._run(FIXTURES / "insecure", "true", run=crash, flags=("-e",))
+        self.assertEqual(rc, 2)
+        self.assertFalse((tmp / "output").exists())
+        self.assertFalse((tmp / "out.sarif").exists())
 
 
 class _InstallerContract:
@@ -233,8 +257,20 @@ class _InstallerContract:
             self.assertFalse((Path(home) / ".agents").exists())
 
 
+class _InstallerTargetsContract:
+    """Targets beyond the generic folder, which both installers must handle alike."""
+
+    def test_several_targets_install_in_one_run(self):
+        with tempfile.TemporaryDirectory() as home:
+            (Path(home) / ".config" / "opencode").mkdir(parents=True)
+            out = self._run_ok(Path(home), self.APPLY, *self._only("generic,opencode"))
+            installed = [Path(home) / f / "exposure-window" / "SKILL.md" for f in (".agents/skills", ".config/opencode/skills")]
+            self.assertEqual([p.is_file() for p in installed], [True, True])
+            self.assertEqual(out.count("copied the skill"), 2)
+
+
 @unittest.skipUnless(HAS_BASH, "install.sh needs bash; install.ps1 serves Windows")
-class ShellInstallerTests(_InstallerContract, unittest.TestCase):
+class ShellInstallerTests(_InstallerContract, _InstallerTargetsContract, unittest.TestCase):
     APPLY = "--apply"
 
     def _only(self, value: str) -> list:
@@ -263,9 +299,14 @@ class ShellInstallerTests(_InstallerContract, unittest.TestCase):
             self.assertEqual(self._invoke(Path(home), ["--frobnicate"]).returncode, 2)
 
 
-@unittest.skipUnless(PWSH, "PowerShell 7 (pwsh) is not installed")
-class PowerShellInstallerTests(_InstallerContract, unittest.TestCase):
+@unittest.skipUnless(PWSH or IN_GITHUB_ACTIONS, "PowerShell 7 (pwsh) is not installed")
+class PowerShellInstallerTests(_InstallerContract, _InstallerTargetsContract, unittest.TestCase):
     APPLY = "-Apply"
+
+    @classmethod
+    def setUpClass(cls):
+        if PWSH is None:
+            raise AssertionError("pwsh is missing on this GitHub runner, so the Windows installer went untested")
 
     def _only(self, value: str) -> list:
         return ["-Only", value]

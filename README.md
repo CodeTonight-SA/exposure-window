@@ -55,7 +55,7 @@ never probes a host you do not run, and never shows a secret.
 | Gemini CLI | `gemini extensions install https://github.com/CodeTonight-SA/exposure-window` ([details](docs/install/gemini-cli.md)) |
 | OpenCode | `./install.sh --apply --only opencode` from a clone ([details](docs/install/opencode.md)) |
 | Cursor, GitHub Copilot | `./install.sh --apply --only generic` from a clone ([details](docs/install/other-tools.md)) |
-| GitHub Actions | `uses: CodeTonight-SA/exposure-window@v0.1.0`, report-only by default ([details](docs/install/github-action.md)) |
+| GitHub Actions | `uses: CodeTonight-SA/exposure-window@v0.1.0`, report-only by default; pin it to its commit ([details](docs/install/github-action.md)) |
 | Claude Desktop, claude.ai | Upload `SKILL.md`; it runs as an interview ([details](docs/install/other-tools.md)) |
 
 `./install.sh` with no options shows what it would install for every tool it
@@ -144,22 +144,29 @@ python3 -m exposure_window drill add --kind containment --system "payments seal-
 
 ## What this kit does not do
 
-- It changes nothing. Every command reads, and none of them fixes, blocks or
-  isolates anything. The only file it ever writes is a drill log, and only
-  when you ask it to record a drill.
+- It changes nothing it checks. Every check reads, and none of them fixes,
+  blocks or isolates anything. Two things write files, and only when you ask:
+  `drill add` appends to the drill log, and the installers, run with
+  `--apply`, copy the skill into your AI tools' folders. The GitHub Action
+  also writes the SARIF report you ask it for.
 - It does not scan other people's systems. The `edge` command makes the same
   requests a web browser makes, to hosts you name. Name only hosts you run.
 - It does not prove that a control works. A pass means the scan found what the
   control needs. The "Done when" test in the playbook is the proof.
 - It does not replace a security team, a penetration test or the tools in
   [docs/options.md](docs/options.md). Most of the six controls are
-  organisational, so a scan sees only a slice of them.
+  organisational, so a scan sees only a slice of them. It does not run the
+  scanners it names.
+- It does not promise every version of every AI tool. Each install page names
+  the version it was checked with. The command line needs Python 3.9 or later.
 
 ## Status
 
-Version 0.1.0 is being built in a series of pull requests: the playbook and
-reference pages first, then the command-line tool, the AI skill, the installers
-and CI.
+Version 0.1.0 is the first release. [CHANGELOG.md](CHANGELOG.md) lists what is
+in it, and each release carries `SHA256SUMS` and a build provenance
+attestation, so you can check a download before you trust it (see
+[SECURITY.md](SECURITY.md)). Ideas for later versions are the repository's
+issues labelled `idea`.
 
 ## Provenance
 
@@ -169,6 +176,8 @@ ___
 With assistance of
   Claude Opus 5.5 (claude-opus-5-5): drafting and code
   DeepSeek V4 Pro, Grok 4.6, Gemini 4 Carbon, Qwen 3.7 Plus: a cross-check of the source reading
+  GPT-OSS 120B on Groq, Grok 4.5: ideas for the optional parts, ranked by Jev (TypeSafe's decision model)
+  DeepSeek Flash, Qwen4-Max, Grok 4.3, with Gemini 4 Carbon as judge: review of every pull request
 ```
 
 ## Licence

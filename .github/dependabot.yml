@@ -1,0 +1,8 @@
+# The kit has no runtime dependencies, so the only things to keep patched are the
+# GitHub Actions its workflows use. Daily, as the kit itself recommends.
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: daily

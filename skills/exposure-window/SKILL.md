@@ -23,6 +23,10 @@ introduce it.
    as unknown. Never estimate a number for them.
 5. **Containment is the user's to run.** The templates in the kit's
    `docs/containment.md` change live systems. Explain them; never run them.
+6. **If nobody is there to answer**, as in a run with no person present, take
+   the safe choice at every question: check only the current folder with
+   `--no-host`, run no `edge`, record every interview answer as unknown, and
+   write no files.
 
 ## Step 1: find the tool
 
@@ -50,16 +54,23 @@ weakness becoming exploitable to it being neutralised, reported as a median, a
 
 ## Step 3: run the check
 
-Ask which folder to check, and whether to include this machine. Then run:
+Ask nothing first. Check the folder the user named, or else the current
+folder, and leave this machine out:
+
+```bash
+<tool> check <folder> --no-host --format json
+```
+
+Read the JSON. Report the summary counts first, then each FAIL and each CHECK
+with its `next_step`, grouped by control. Do not paste the whole report.
+Mention the NOT MEASURED items in one line and say the interview covers them.
+
+Then offer to check this machine as well: its EDR agent, its automatic
+updates and any plaintext cloud keys. Run it only if the user says yes:
 
 ```bash
 <tool> check <folder> --format json
 ```
-
-Add `--no-host` if the user does not want this machine checked. Read the
-JSON. Report the summary counts first, then each FAIL and each CHECK with its
-`next_step`, grouped by control. Do not paste the whole report. Mention the
-NOT MEASURED items in one line and say the interview covers them.
 
 To check whether public hosts sit behind an edge, and only for hosts the user
 runs:
@@ -120,7 +131,8 @@ which Baker calls his suggestions rather than an industry standard:
 | 8 | Detection to seal-off | Under 15 minutes, proven in drills |
 | 9 | Restore tests | Every critical system, at least twice a year |
 
-Mark each row as meets, misses or not measured. Never fill a blank with an
+Mark each row as meets, misses or not measured, and label every figure from
+the interview as self-reported. Never fill a blank with an
 estimate.
 
 ## Step 6: close

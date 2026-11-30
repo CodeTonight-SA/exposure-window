@@ -35,18 +35,36 @@ runs:
         EW_SARIF: ${{ inputs.sarif-file }}
         EW_RUN: ${{ github.action_path }}/skills/exposure-window/scripts/run.py
       # GitHub runs this with bash -eo pipefail, so every run of the check is guarded with
-      # "|| var=$?". The SARIF report is written first, because a later step uploads it.
-      # The summary run is report-only, so a non-zero exit there is a usage error or a
-      # crash, never a finding, and it fails the step whatever report-only says.
+      # "|| var=$?". The SARIF report is written first, because a later step uploads it,
+      # and its path is passed on only once a report is really there. The summary run is
+      # report-only, so a non-zero exit there is a usage error or a crash, never a
+      # finding, and it fails the step whatever report-only says.
       run: |
         case "$EW_REPORT_ONLY" in
           true|True|TRUE) report_only=1 ;;
           false|False|FALSE) report_only=0 ;;
           *) echo "exposure-window: report-only must be true or false" >&2; exit 2 ;;
         esac
-        PY="$(command -v python3 || command -v python)"
+        PY="$(command -v python3 || command -v python || true)"
+        if [ -z "$PY" ] || ! "$PY" -c "import sys; sys.exit(sys.version_info < (3, 9))"; then
+          echo "exposure-window: the runner needs Python 3.9 or later" >&2
+          exit 2
+        fi
+        sarif_tmp="$(mktemp)"
+        # Remove only the temporary report this step made, if it is still there.
+        trap 'if [ -n "${sarif_tmp:-}" ] && [ -e "$sarif_tmp" ]; then rm -f -- "$sarif_tmp"; fi' EXIT
         rc=0
-        "$PY" "$EW_RUN" check "$EW_PATH" --no-host --format sarif > "$EW_SARIF" || rc=$?
+        "$PY" "$EW_RUN" check "$EW_PATH" --no-host --format sarif > "$sarif_tmp" || rc=$?
+        # The parse error is kept in a variable, so this test does not depend on pipefail.
+        parse_error=""
+        if [ "$rc" -eq 2 ] || ! parse_error="$("$PY" -c "import json, sys; json.load(open(sys.argv[1], encoding='utf-8'))" "$sarif_tmp" 2>&1)"; then
+          echo "exposure-window: the check wrote no report that parses as SARIF JSON${parse_error:+: ${parse_error##*$'\n'}}" >&2
+          exit 2
+        fi
+        if ! mkdir -p "$(dirname "$EW_SARIF")" || ! mv "$sarif_tmp" "$EW_SARIF"; then
+          echo "exposure-window: cannot write the SARIF report to $EW_SARIF" >&2
+          exit 2
+        fi
         echo "sarif-file=$EW_SARIF" >> "$GITHUB_OUTPUT"
         summary_rc=0
         "$PY" "$EW_RUN" check "$EW_PATH" --no-host --format markdown --report-only >> "$GITHUB_STEP_SUMMARY" || summary_rc=$?
