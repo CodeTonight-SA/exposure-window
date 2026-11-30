@@ -1,0 +1,28 @@
+{
+  "name": "exposure-window",
+  "version": "0.1.0",
+  "description": "Read-only checks, a scorecard and a six-month plan built on Andrew Baker's defence advice against autonomous attack frameworks. Not reviewed or endorsed by Andrew Baker or Capitec.",
+  "author": {
+    "name": "CodeTonight SA",
+    "url": "https://github.com/CodeTonight-SA"
+  },
+  "homepage": "https://github.com/CodeTonight-SA/exposure-window",
+  "repository": "https://github.com/CodeTonight-SA/exposure-window",
+  "license": "MIT",
+  "keywords": ["security", "exposure window", "patching", "containment", "backups", "agent skill"],
+  "skills": "./skills/",
+  "interface": {
+    "displayName": "exposure-window",
+    "shortDescription": "Check your stack against six defence controls",
+    "longDescription": "Read-only checks against Andrew Baker's six controls for autonomous attack frameworks, an interview for what no scan can see, his nine monthly measures and a six-month plan. Andrew Baker and Capitec have not reviewed or endorsed this kit.",
+    "developerName": "CodeTonight SA",
+    "category": "Security",
+    "capabilities": ["Interactive"],
+    "websiteURL": "https://github.com/CodeTonight-SA/exposure-window",
+    "defaultPrompt": [
+      "Check this repository against the six controls",
+      "Measure our exposure window",
+      "Build our six-month defence plan"
+    ]
+  }
+}

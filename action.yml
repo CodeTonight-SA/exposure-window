@@ -1,0 +1,55 @@
+name: exposure-window check
+description: Read-only checks against Andrew Baker's six defence controls, report-only by default. Not reviewed or endorsed by Andrew Baker or Capitec.
+author: CodeTonight SA
+branding:
+  icon: shield
+  color: blue
+
+inputs:
+  path:
+    description: The folder to check, relative to the repository root.
+    default: "."
+  report-only:
+    description: >-
+      "true" never fails the job, so you can report first and enforce later, as
+      Andrew Baker advises. "false" fails the job when a finding needs action.
+    default: "true"
+  sarif-file:
+    description: Where to write the SARIF report, for github/codeql-action/upload-sarif.
+    default: exposure-window.sarif
+
+outputs:
+  sarif-file:
+    description: The path of the SARIF report.
+    value: ${{ steps.check.outputs.sarif-file }}
+
+runs:
+  using: composite
+  steps:
+    - id: check
+      shell: bash
+      env:
+        # Inputs reach the script only as environment variables, never pasted into it.
+        EW_PATH: ${{ inputs.path }}
+        EW_REPORT_ONLY: ${{ inputs.report-only }}
+        EW_SARIF: ${{ inputs.sarif-file }}
+        EW_RUN: ${{ github.action_path }}/skills/exposure-window/scripts/run.py
+      # GitHub runs this with bash -eo pipefail, so every run of the check is guarded with
+      # "|| var=$?". The SARIF report is written first, because a later step uploads it.
+      # The summary run is report-only, so a non-zero exit there is a usage error or a
+      # crash, never a finding, and it fails the step whatever report-only says.
+      run: |
+        case "$EW_REPORT_ONLY" in
+          true|True|TRUE) report_only=1 ;;
+          false|False|FALSE) report_only=0 ;;
+          *) echo "exposure-window: report-only must be true or false" >&2; exit 2 ;;
+        esac
+        PY="$(command -v python3 || command -v python)"
+        rc=0
+        "$PY" "$EW_RUN" check "$EW_PATH" --no-host --format sarif > "$EW_SARIF" || rc=$?
+        echo "sarif-file=$EW_SARIF" >> "$GITHUB_OUTPUT"
+        summary_rc=0
+        "$PY" "$EW_RUN" check "$EW_PATH" --no-host --format markdown --report-only >> "$GITHUB_STEP_SUMMARY" || summary_rc=$?
+        if [ "$summary_rc" -ne 0 ]; then exit "$summary_rc"; fi
+        if [ "$report_only" -eq 1 ]; then exit 0; fi
+        exit "$rc"

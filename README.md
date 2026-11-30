@@ -41,6 +41,27 @@ weakness becoming exploitable to it being neutralised, reported as a median, a
 - [docs/sources.md](docs/sources.md): his posts, and the primary reports he
   cites
 
+## Install the AI skill
+
+One skill, `skills/exposure-window/SKILL.md`, works in every tool below. It
+explains the kit, runs the check, asks the questions no scan can answer, one
+at a time, and writes the scorecard and the plan. It never changes anything,
+never probes a host you do not run, and never shows a secret.
+
+| Tool | Install |
+|---|---|
+| Claude Code | `claude plugin marketplace add CodeTonight-SA/exposure-window`, then `claude plugin install exposure-window@exposure-window` ([details](docs/install/claude-code.md)) |
+| Codex | `codex plugin marketplace add https://github.com/CodeTonight-SA/exposure-window`, then `codex plugin add exposure-window@exposure-window` ([details](docs/install/codex.md)) |
+| Gemini CLI | `gemini extensions install https://github.com/CodeTonight-SA/exposure-window` ([details](docs/install/gemini-cli.md)) |
+| OpenCode | `./install.sh --apply --only opencode` from a clone ([details](docs/install/opencode.md)) |
+| Cursor, GitHub Copilot | `./install.sh --apply --only generic` from a clone ([details](docs/install/other-tools.md)) |
+| GitHub Actions | `uses: CodeTonight-SA/exposure-window@v0.1.0`, report-only by default ([details](docs/install/github-action.md)) |
+| Claude Desktop, claude.ai | Upload `SKILL.md`; it runs as an interview ([details](docs/install/other-tools.md)) |
+
+`./install.sh` with no options shows what it would install for every tool it
+finds, and changes nothing. Add `--apply` to install. On Windows, use
+`.\install.ps1`, with `-Apply`.
+
 ## Check a repository
 
 The command needs Python 3.9 or later and nothing else. From a clone of this

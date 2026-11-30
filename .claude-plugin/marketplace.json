@@ -1,0 +1,15 @@
+{
+  "name": "exposure-window",
+  "description": "One plugin: exposure-window, read-only checks, a scorecard and a six-month plan built on Andrew Baker's defence advice. Not reviewed or endorsed by Andrew Baker or Capitec.",
+  "owner": {
+    "name": "CodeTonight SA",
+    "url": "https://github.com/CodeTonight-SA"
+  },
+  "plugins": [
+    {
+      "name": "exposure-window",
+      "source": "./",
+      "description": "The exposure-window skill: checks a repository and this machine against Andrew Baker's six defence controls, asks what no scan can see, and writes a scorecard and a six-month plan. Read-only."
+    }
+  ]
+}
