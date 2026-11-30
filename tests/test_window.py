@@ -43,7 +43,7 @@ class ArithmeticTests(unittest.TestCase):
 
 
 class InputTests(unittest.TestCase):
-    def write(self, name, text):
+    def _write(self, name, text):
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
         path = Path(tmp.name) / name
@@ -51,23 +51,27 @@ class InputTests(unittest.TestCase):
         return path
 
     def test_csv_with_dates_and_zones(self):
-        path = self.write("log.csv", "id,kind,exploitable_at,neutralised_at\na,vuln,2026-11-02T09:00:00Z,2026-11-02T15:30:00Z\n"
+        path = self._write("log.csv", "id,kind,exploitable_at,neutralised_at\na,vuln,2026-11-02T09:00:00Z,2026-11-02T15:30:00Z\n"
                                      "b,credential,2026-10-01,\n")
         exposures = load_exposures(path)
         self.assertEqual([(e.id, e.end is None) for e in exposures], [("a", False), ("b", True)])
 
     def test_json_wrapped_in_an_object(self):
-        path = self.write("log.json", json.dumps({"exposures": [{"id": "a", "exploitable_at": "2026-11-01",
+        path = self._write("log.json", json.dumps({"exposures": [{"id": "a", "exploitable_at": "2026-11-01",
                                                                  "neutralised_at": "2026-11-02"}]}))
         self.assertEqual(load_exposures(path)[0].kind, "unspecified")
 
     def test_missing_columns_are_refused(self):
         with self.assertRaises(WindowInputError):
-            load_exposures(self.write("log.csv", "name,opened\na,2026-11-01\n"))
+            load_exposures(self._write("log.csv", "name,opened\na,2026-11-01\n"))
 
     def test_a_time_that_is_not_iso_is_refused(self):
         with self.assertRaises(WindowInputError):
-            load_exposures(self.write("log.csv", "id,kind,exploitable_at,neutralised_at\na,x,last tuesday,\n"))
+            load_exposures(self._write("log.csv", "id,kind,exploitable_at,neutralised_at\na,x,last tuesday,\n"))
+
+    def test_neutralised_before_exploitable_is_refused(self):
+        with self.assertRaises(WindowInputError):
+            load_exposures(self._write("log.csv", "id,kind,exploitable_at,neutralised_at\na,x,2026-11-05,2026-11-01\n"))
 
     def test_report_says_open_exposures_make_lower_bounds(self):
         report = build_report([Exposure("a", "x", at(1), None)], NOW, "test")

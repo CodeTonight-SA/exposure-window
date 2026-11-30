@@ -13,11 +13,15 @@ from datetime import datetime, timedelta
 from pathlib import Path
 from typing import Callable, Dict, List, Optional, Tuple
 
-from .checks.drills import Drill, parse_time, read_drills
+from .checks.drills import CONTAINMENT_MAX_DAYS, Drill, read_drills
+from .times import parse_time
 
 MEETS, MISSES, NOT_MEASURED = "meets", "misses", "not measured"
 SELF_REPORTED, DRILL_LOG = "self-reported", "drill log"
 UNKNOWN = ("", "unknown", "don't know", "dont know", "not sure", "n/a")
+# Set from the drill log when the latest recent containment drill failed. Not an answers-file key.
+DRILL_FAILED = "_seal_off_drill_failed"
+DRILL_ONLY_KEYS = {8: (DRILL_FAILED,)}
 
 
 @dataclass(frozen=True)
@@ -118,6 +122,12 @@ def _restores(answers: dict, _: datetime) -> Optional[Tuple[str, bool]]:
     return f"{done:g} of {total:g} critical systems", total > 0 and done >= total
 
 
+def _seal_off(answers: dict, _: datetime) -> Optional[Tuple[str, bool]]:
+    if answers.get(DRILL_FAILED):
+        return "the last drill failed", False
+    return _below(_number(answers, "seal_off_minutes"), 15, "minutes")
+
+
 def _mfa(answers: dict, _: datetime) -> Optional[Tuple[str, bool]]:
     percent = _number(answers, "phishing_resistant_mfa_percent")
     return None if percent is None else (f"{percent:g}% of users", percent >= 100)
@@ -131,17 +141,29 @@ EVALUATORS: Dict[int, Callable[[dict, datetime], Optional[Tuple[str, bool]]]] = 
     5: _edr,
     6: _mfa,
     7: _lateral,
-    8: lambda a, _: _below(_number(a, "seal_off_minutes"), 15, "minutes"),
+    8: _seal_off,
     9: _restores,
 }
 
 
+def _latest_recent_containment(drills: List[Drill], now: datetime) -> Optional[Drill]:
+    recent = [d for d in drills if d.kind == "containment" and (now - d.when).days <= CONTAINMENT_MAX_DAYS]
+    return max(recent, key=lambda d: d.when) if recent else None
+
+
 def _from_drills(drills: List[Drill], now: datetime) -> dict:
-    """Measured values the drill log can supply: the latest seal-off time and systems restored twice in a year."""
-    measured: Dict[str, float] = {}
-    sealed = [d for d in drills if d.kind == "containment" and d.minutes is not None]
-    if sealed:
-        measured["seal_off_minutes"] = max(sealed, key=lambda d: d.when).minutes
+    """Measured values the drill log can supply, judged the same way `check` judges the log.
+
+    Only the latest containment drill of the last 90 days counts: if it failed, the
+    seal-off misses its target whatever the answers say; if it passed, its time is
+    the measured value. Restores count when they passed within the last year.
+    """
+    measured: Dict[str, object] = {}
+    latest = _latest_recent_containment(drills, now)
+    if latest is not None and latest.result == "fail":
+        measured[DRILL_FAILED] = True
+    elif latest is not None and latest.minutes is not None:
+        measured["seal_off_minutes"] = latest.minutes
     year_ago = now - timedelta(days=365)
     restores = [d.system for d in drills if d.kind == "restore" and d.result == "pass" and d.when >= year_ago]
     twice = {system for system in restores if restores.count(system) >= 2}
@@ -157,7 +179,8 @@ def build_scorecard(answers: dict, drills_path: Optional[Path], now: datetime) -
     rows = []
     for measure in MEASURES:
         outcome = EVALUATORS[measure.number](merged, now)
-        source = DRILL_LOG if any(k in measured for k in measure.keys) else SELF_REPORTED
+        keys = measure.keys + DRILL_ONLY_KEYS.get(measure.number, ())
+        source = DRILL_LOG if any(k in measured for k in keys) else SELF_REPORTED
         rows.append(Row(measure, outcome[0], MEETS if outcome[1] else MISSES, source) if outcome
                     else Row(measure, "not measured", NOT_MEASURED, ""))
     return rows

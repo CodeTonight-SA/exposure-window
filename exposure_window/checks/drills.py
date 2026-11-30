@@ -16,11 +16,12 @@ from __future__ import annotations
 import csv
 import io
 from dataclasses import dataclass
-from datetime import datetime, timezone
+from datetime import datetime
 from pathlib import Path
 from typing import List, Optional, Tuple
 
 from ..model import CHECK, FAIL, NOT_MEASURED, PASS, Finding
+from ..times import parse_time
 
 DRILL_LOG = "exposure-window-drills.csv"
 FIELDS = ("date", "kind", "system", "minutes", "result", "notes")
@@ -38,18 +39,6 @@ class Drill:
     system: str
     minutes: Optional[float]
     result: str
-
-
-def parse_time(value: str) -> Optional[datetime]:
-    """An ISO date or date-time as an aware UTC datetime; a time with no zone is read as UTC."""
-    text = value.strip()
-    if not text:
-        return None
-    try:
-        parsed = datetime.fromisoformat(text[:-1] + "+00:00" if text.endswith(("Z", "z")) else text)
-    except ValueError:
-        return None
-    return parsed.replace(tzinfo=timezone.utc) if parsed.tzinfo is None else parsed.astimezone(timezone.utc)
 
 
 def _minutes(value: str) -> Optional[float]:

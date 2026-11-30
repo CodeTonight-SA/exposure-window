@@ -14,6 +14,8 @@ STATUSES = (FAIL, CHECK, NOT_MEASURED, PASS)
 STATUS_LABELS = {FAIL: "FAIL", CHECK: "CHECK", NOT_MEASURED: "NOT MEASURED", PASS: "PASS"}
 # A finding that needs a person to act. A run with any of these exits 1.
 ACTION_STATUSES = (FAIL, CHECK)
+# The place a finding about the machine running the kit points at.
+THIS_MACHINE = "this machine"
 
 
 @dataclass(frozen=True)

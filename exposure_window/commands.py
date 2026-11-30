@@ -15,10 +15,11 @@ from typing import Optional
 
 from . import __version__
 from .checks import run_check
-from .checks.drills import DRILL_LOG, Drill, append_drill, check_drills, parse_time, read_drills
+from .checks.drills import DRILL_LOG, Drill, append_drill, check_drills, read_drills
 from .edge import EdgeUsageError, run_edge
 from .github_source import load_github
 from .model import CheckResult
+from .times import parse_time
 from .plan import PLAN_RENDERERS, build_plan
 from .report import RENDERERS, render_text, result_from_json
 from .scorecard import SCORECARD_RENDERERS, build_scorecard, load_answers, template

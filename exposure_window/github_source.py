@@ -21,7 +21,7 @@ import re
 import subprocess
 from typing import Callable, List, Optional, Sequence, Tuple
 
-from .checks.drills import parse_time
+from .times import parse_time
 from .window import Exposure
 
 REPO_RE = re.compile(r"^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$")

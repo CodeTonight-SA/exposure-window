@@ -86,7 +86,7 @@ line.
 
 ## The other commands
 
-Each command takes `--format text`, `json` or `markdown`.
+Every command takes `--format text`, `json` or `markdown`, and `check` also takes `sarif`.
 
 **`edge HOST...`** asks whether each host answers through an edge, from DNS
 and the response headers of one HTTPS request. With `--origin IP` and one

@@ -14,10 +14,9 @@ import textwrap
 from datetime import datetime, timezone
 from typing import Callable, Dict, List, Optional
 
-from .checks.host import THIS_MACHINE
 from .controls import CONTROLS, GUIDANCE, Control, control_for, guidance_for
 from .model import (ACTION_STATUSES, CHECK, FAIL, NOT_MEASURED, PASS, STATUS_LABELS, STATUSES, CheckResult,
-                    Finding, place_key)
+                    THIS_MACHINE, Finding, place_key)
 
 SCHEMA_VERSION = 1
 PASS_NOTE = ('A pass means the scan found what the control needs. The "Done when" test in PLAYBOOK.md is the '
@@ -178,7 +177,7 @@ def _sarif_rule(finding_id: str) -> dict:
 
 def _sarif_result(finding: Finding, location: dict) -> dict:
     message = finding.title + (f" ({finding.evidence})" if finding.evidence else "")
-    fingerprint = hashlib.sha256(f"{finding.id}|{finding.where}|{finding.title}".encode("utf-8")).hexdigest()[:32]
+    fingerprint = hashlib.sha256(f"{finding.id}|{finding.where}".encode("utf-8")).hexdigest()[:32]
     return {"ruleId": finding.id, "level": SARIF_LEVELS[finding.status], "message": {"text": message},
             "locations": [location], "partialFingerprints": {"exposureWindow/v1": fingerprint}}
 

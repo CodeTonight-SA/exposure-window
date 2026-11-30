@@ -102,5 +102,16 @@ class SarifTests(unittest.TestCase):
         self.assertEqual(empty["runs"][0]["results"], [])
 
 
+class SarifFingerprintTests(unittest.TestCase):
+    def fingerprint(self, title):
+        finding = Finding("response.drill-stale", "check", title, "exposure-window-drills.csv")
+        sarif = json.loads(render_sarif(CheckResult("x", now_utc(), [finding]), __version__))
+        return sarif["runs"][0]["results"][0]["partialFingerprints"]["exposureWindow/v1"]
+
+    def test_fingerprint_survives_a_title_that_changes_every_day(self):
+        self.assertEqual(self.fingerprint("Last containment drill was 200 days ago"),
+                         self.fingerprint("Last containment drill was 201 days ago"))
+
+
 if __name__ == "__main__":
     unittest.main()

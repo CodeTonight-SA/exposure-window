@@ -52,5 +52,23 @@ class ScorecardTests(unittest.TestCase):
         self.assertEqual(got[8], ("meets", "drill log"))
 
 
+class DrillScoringTests(unittest.TestCase):
+    """The scorecard judges the drill log the same way `check` does."""
+
+    def card(self, rows, answers):
+        with tempfile.TemporaryDirectory() as tmp:
+            log = Path(tmp) / "drills.csv"
+            log.write_text("date,kind,system,minutes,result,notes\n" + rows, encoding="utf-8")
+            return {r.measure.number: r for r in build_scorecard(answers, log, NOW)}
+
+    def test_a_failed_recent_drill_misses_whatever_the_answers_say(self):
+        row = self.card("2026-11-25,containment,payments,9,fail,\n", {"seal_off_minutes": 5})[8]
+        self.assertEqual((row.status, row.source, row.value), ("misses", "drill log", "the last drill failed"))
+
+    def test_an_old_drill_is_not_used(self):
+        row = self.card("2026-05-01,containment,payments,9,pass,\n", {"seal_off_minutes": 45})[8]
+        self.assertEqual((row.status, row.source), ("misses", "self-reported"))
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -23,7 +23,7 @@ from datetime import datetime
 from pathlib import Path
 from typing import Dict, List, Optional
 
-from .checks.drills import parse_time
+from .times import parse_time
 
 COLUMNS = ("id", "kind", "exploitable_at", "neutralised_at")
 
@@ -65,6 +65,8 @@ def _record(item: dict) -> Exposure:
     start, end = parse_time(start_text), parse_time(end_text)
     if (start_text.strip() and start is None) or (end_text.strip() and end is None):
         raise WindowInputError(f"exposure {item.get('id')!r} has a time that is not an ISO date")
+    if start and end and end < start:
+        raise WindowInputError(f"exposure {item.get('id')!r} was neutralised before it became exploitable")
     return Exposure(str(item.get("id") or ""), str(item.get("kind") or "unspecified").strip() or "unspecified",
                     start, end)
 
