@@ -31,6 +31,18 @@ class SkillZipTests(unittest.TestCase):
         self.assertIn("exposure-window/vendor/exposure_window/__init__.py", names)
         self.assertFalse([n for n in names if "__pycache__" in n])
 
+    def test_zip_vendors_every_package_file_but_no_caches(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            skill, package = Path(tmp) / "skill", Path(tmp) / "exposure_window"
+            (package / "__pycache__").mkdir(parents=True)
+            skill.mkdir()
+            (skill / "SKILL.md").write_text("x", encoding="utf-8")
+            (package / "__init__.py").write_text("", encoding="utf-8")
+            (package / "data.json").write_text("{}", encoding="utf-8")
+            (package / "__pycache__" / "x.cpython-313.pyc").write_bytes(b"")
+            names = [name for name, _ in br.skill_entries(skill, package)]
+        self.assertEqual(names, ["SKILL.md", "vendor/exposure_window/__init__.py", "vendor/exposure_window/data.json"])
+
     def test_zip_is_reproducible(self):
         with tempfile.TemporaryDirectory() as tmp:
             first = self.build(Path(tmp) / "a").read_bytes()
@@ -50,6 +62,17 @@ class ReleaseBuildTests(unittest.TestCase):
         self.assertEqual(sums, files)
         self.assertIn(f"exposure-window-{__version__}.tar.gz", files)
 
+    @unittest.skipUnless(IS_CHECKOUT, "git archive needs a git checkout")
+    def test_an_old_file_in_the_folder_is_left_out_of_the_checksums(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            out = Path(tmp) / "dist"
+            out.mkdir()
+            (out / "exposure-window-skill-0.0.1.zip").write_bytes(b"old")
+            with contextlib.redirect_stdout(io.StringIO()):
+                br.main(["--out", str(out)])
+            listed = (out / br.SUMS).read_text(encoding="utf-8")
+        self.assertNotIn("0.0.1", listed)
+
     def test_a_tag_that_does_not_match_the_version_is_refused(self):
         with tempfile.TemporaryDirectory() as tmp:
             out = Path(tmp) / "dist"
@@ -59,7 +82,8 @@ class ReleaseBuildTests(unittest.TestCase):
 
 
 class ReleaseNotesTests(unittest.TestCase):
-    CHANGELOG = "# Changelog\n\n## [0.2.0] - 2027-01-01\n\nLater.\n\n## [0.1.0] - 2026-11-30\n\nFirst.\n"
+    CHANGELOG = ("# Changelog\n\n## [0.2.0] - 2027-01-01\n\nLater.\n\n## [0.1.0] - 2026-11-30\n\nFirst.\n\n"
+                 "[0.2.0]: https://example.com/releases/v0.2.0\n[0.1.0]: https://example.com/releases/v0.1.0\n")
 
     def test_notes_are_the_versions_own_section(self):
         self.assertEqual(br.notes_for("0.1.0", self.CHANGELOG), "First.\n")

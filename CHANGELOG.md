@@ -21,6 +21,7 @@ every coding tool. Andrew Baker and Capitec have not reviewed or endorsed it.
   against the six controls. Each finding says fail, check, pass or not
   measured, why it matters, what "done" looks like and the next step.
   Output as text, JSON, Markdown or SARIF; `--report-only` always exits 0.
+  Files with Windows or old Mac line endings read the same as Unix ones.
 - `exposure-window edge`: whether public hosts you run sit behind an edge,
   and whether an origin answers directly.
 - `exposure-window window`: the exposure window (median, 95th percentile,

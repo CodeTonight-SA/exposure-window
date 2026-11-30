@@ -30,13 +30,14 @@ SKILL = ROOT / "skills" / "exposure-window"
 PACKAGE = ROOT / "exposure_window"
 FIXED_TIME = (1980, 1, 1, 0, 0, 0)
 SUMS = "SHA256SUMS"
+LINK_DEFINITION_RE = re.compile(r"^\[[^\]]+\]:\s*\S+")
 
 
-def skill_entries():
-    """(archive name, source path) for every file the skill zip holds, sorted."""
-    entries = [(p.relative_to(SKILL).as_posix(), p) for p in SKILL.rglob("*") if p.is_file()]
-    entries += [(f"vendor/{p.relative_to(ROOT).as_posix()}", p) for p in PACKAGE.rglob("*.py")]
-    return sorted((name, path) for name, path in entries if "__pycache__" not in name)
+def skill_entries(skill: Path = SKILL, package: Path = PACKAGE):
+    """(archive name, source path) for every file the skill zip holds, sorted. Caches are left out."""
+    entries = [(p.relative_to(skill).as_posix(), p) for p in skill.rglob("*") if p.is_file()]
+    entries += [(f"vendor/{p.relative_to(package.parent).as_posix()}", p) for p in package.rglob("*") if p.is_file()]
+    return sorted((name, path) for name, path in entries if "__pycache__" not in name and not name.endswith(".pyc"))
 
 
 def write_skill_zip(out: Path) -> Path:
@@ -58,7 +59,8 @@ def write_source_archive(out: Path) -> Path:
 
 
 def write_sums(out: Path) -> Path:
-    files = sorted(p for p in out.iterdir() if p.is_file() and p.name != SUMS)
+    """SHA256SUMS over this version's files only, so a reused folder cannot slip in an old file."""
+    files = sorted(p for p in out.iterdir() if p.is_file() and p.name != SUMS and f"-{__version__}" in p.name)
     lines = [f"{hashlib.sha256(p.read_bytes()).hexdigest()}  {p.name}\n" for p in files]
     target = out / SUMS
     target.write_text("".join(lines), encoding="utf-8")
@@ -68,7 +70,14 @@ def write_sums(out: Path) -> Path:
 def notes_for(version: str, changelog: str) -> str:
     """The body of a version's section in CHANGELOG.md, or an empty string when there is none."""
     match = re.search(rf"^## \[{re.escape(version)}\][^\n]*\n(.*?)(?=^## \[|\Z)", changelog, re.M | re.S)
-    return match.group(1).strip() + "\n" if match else ""
+    if not match:
+        return ""
+    lines = match.group(1).rstrip().splitlines()
+    # The link definitions that close the file belong to the whole changelog, not to this release.
+    while lines and (not lines[-1].strip() or LINK_DEFINITION_RE.match(lines[-1])):
+        lines.pop()
+    body = "\n".join(lines).strip()
+    return body + "\n" if body else ""
 
 
 def main(argv=None) -> int:
