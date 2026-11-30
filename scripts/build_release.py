@@ -99,6 +99,12 @@ def main(argv=None) -> int:
         print(f"build_release: tag {args.tag} does not match the package version {__version__}", file=sys.stderr)
         return 2
     args.out.mkdir(parents=True, exist_ok=True)
+    # Every file in the folder is published, so a file without this version (an old build,
+    # a stray file) would go out unchecksummed. Refuse the folder instead.
+    strays = sorted(p.name for p in args.out.iterdir() if p.is_file() and p.name != SUMS and f"-{__version__}" not in p.name)
+    if strays:
+        print(f"build_release: {args.out} holds files from another build: {', '.join(strays)}", file=sys.stderr)
+        return 2
     for built in (write_skill_zip(args.out), write_source_archive(args.out), write_sums(args.out)):
         print(built)
     return 0

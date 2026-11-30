@@ -147,7 +147,8 @@ python3 -m exposure_window drill add --kind containment --system "payments seal-
 - It changes nothing it checks. Every check reads, and none of them fixes,
   blocks or isolates anything. Two things write files, and only when you ask:
   `drill add` appends to the drill log, and the installers, run with
-  `--apply`, copy the skill into your AI tools' folders.
+  `--apply`, copy the skill into your AI tools' folders. The GitHub Action
+  also writes the SARIF report you ask it for.
 - It does not scan other people's systems. The `edge` command makes the same
   requests a web browser makes, to hosts you name. Name only hosts you run.
 - It does not prove that a control works. A pass means the scan found what the

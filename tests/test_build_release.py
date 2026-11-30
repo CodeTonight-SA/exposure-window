@@ -62,16 +62,14 @@ class ReleaseBuildTests(unittest.TestCase):
         self.assertEqual(sums, files)
         self.assertIn(f"exposure-window-{__version__}.tar.gz", files)
 
-    @unittest.skipUnless(IS_CHECKOUT, "git archive needs a git checkout")
-    def test_an_old_file_in_the_folder_is_left_out_of_the_checksums(self):
+    def test_a_folder_holding_another_builds_file_is_refused(self):
         with tempfile.TemporaryDirectory() as tmp:
             out = Path(tmp) / "dist"
             out.mkdir()
             (out / "exposure-window-skill-0.0.1.zip").write_bytes(b"old")
-            with contextlib.redirect_stdout(io.StringIO()):
-                br.main(["--out", str(out)])
-            listed = (out / br.SUMS).read_text(encoding="utf-8")
-        self.assertNotIn("0.0.1", listed)
+            with contextlib.redirect_stderr(io.StringIO()):
+                self.assertEqual(br.main(["--out", str(out)]), 2)
+            self.assertFalse((out / br.SUMS).exists())
 
     def test_a_tag_that_does_not_match_the_version_is_refused(self):
         with tempfile.TemporaryDirectory() as tmp:

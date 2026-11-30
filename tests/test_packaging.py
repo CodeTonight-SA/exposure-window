@@ -119,7 +119,8 @@ class ActionManifestTests(unittest.TestCase):
 class ActionScriptTests(unittest.TestCase):
     """The action's script, run the way GitHub runs a composite bash step: bash -eo pipefail."""
 
-    def _run(self, target: Path, report_only: str, sarif: str = "out.sarif", run: str = ""):
+    def _run(self, target: Path, report_only: str, sarif: str = "out.sarif", run: str = "",
+             flags: tuple = ("-eo", "pipefail")):
         holder = tempfile.TemporaryDirectory()
         self.addCleanup(holder.cleanup)
         tmp = Path(holder.name)
@@ -130,7 +131,7 @@ class ActionScriptTests(unittest.TestCase):
                    EW_RUN=str(tmp / "fake_run.py") if run else str(SKILL / "scripts" / "run.py"),
                    GITHUB_OUTPUT=str(tmp / "output"),
                    GITHUB_STEP_SUMMARY=str(tmp / "summary.md"))
-        out = subprocess.run(["bash", "--noprofile", "--norc", "-eo", "pipefail", "-c", action_script()],
+        out = subprocess.run(["bash", "--noprofile", "--norc", *flags, "-c", action_script()],
                              env=env, capture_output=True, text=True, check=False)
         return out.returncode, tmp
 
@@ -166,9 +167,9 @@ class ActionScriptTests(unittest.TestCase):
         self.assertEqual(rc, 2)
         self.assertFalse((tmp / "output").exists())
 
-    def test_a_check_that_crashes_mid_report_names_no_report(self):
+    def test_a_check_that_crashes_mid_report_names_no_report_even_without_pipefail(self):
         crash = 'import sys\nprint("{\\"runs\\": [")\nsys.exit(1)\n'
-        rc, tmp = self._run(FIXTURES / "insecure", "true", run=crash)
+        rc, tmp = self._run(FIXTURES / "insecure", "true", run=crash, flags=("-e",))
         self.assertEqual(rc, 2)
         self.assertFalse((tmp / "output").exists())
         self.assertFalse((tmp / "out.sarif").exists())

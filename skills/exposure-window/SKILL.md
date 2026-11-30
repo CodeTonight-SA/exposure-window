@@ -54,16 +54,23 @@ weakness becoming exploitable to it being neutralised, reported as a median, a
 
 ## Step 3: run the check
 
-Ask which folder to check, and whether to include this machine. Then run:
+Ask nothing first. Check the folder the user named, or else the current
+folder, and leave this machine out:
+
+```bash
+<tool> check <folder> --no-host --format json
+```
+
+Read the JSON. Report the summary counts first, then each FAIL and each CHECK
+with its `next_step`, grouped by control. Do not paste the whole report.
+Mention the NOT MEASURED items in one line and say the interview covers them.
+
+Then offer to check this machine as well: its EDR agent, its automatic
+updates and any plaintext cloud keys. Run it only if the user says yes:
 
 ```bash
 <tool> check <folder> --format json
 ```
-
-Add `--no-host` if the user does not want this machine checked. Read the
-JSON. Report the summary counts first, then each FAIL and each CHECK with its
-`next_step`, grouped by control. Do not paste the whole report. Mention the
-NOT MEASURED items in one line and say the interview covers them.
 
 To check whether public hosts sit behind an edge, and only for hosts the user
 runs:

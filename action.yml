@@ -46,14 +46,19 @@ runs:
           *) echo "exposure-window: report-only must be true or false" >&2; exit 2 ;;
         esac
         PY="$(command -v python3 || command -v python || true)"
-        if [ -z "$PY" ]; then echo "exposure-window: the runner needs Python 3.9 or later" >&2; exit 2; fi
+        if [ -z "$PY" ] || ! "$PY" -c "import sys; sys.exit(sys.version_info < (3, 9))"; then
+          echo "exposure-window: the runner needs Python 3.9 or later" >&2
+          exit 2
+        fi
         sarif_tmp="$(mktemp)"
         # Remove only the temporary report this step made, if it is still there.
         trap 'if [ -n "${sarif_tmp:-}" ] && [ -e "$sarif_tmp" ]; then rm -f -- "$sarif_tmp"; fi' EXIT
         rc=0
         "$PY" "$EW_RUN" check "$EW_PATH" --no-host --format sarif > "$sarif_tmp" || rc=$?
-        if [ "$rc" -eq 2 ] || ! "$PY" -c "import json, sys; json.load(open(sys.argv[1], encoding='utf-8'))" "$sarif_tmp" 2>&1 | tail -n 1 >&2; then
-          echo "exposure-window: the check wrote no valid SARIF report" >&2
+        # The parse error is kept in a variable, so this test does not depend on pipefail.
+        parse_error=""
+        if [ "$rc" -eq 2 ] || ! parse_error="$("$PY" -c "import json, sys; json.load(open(sys.argv[1], encoding='utf-8'))" "$sarif_tmp" 2>&1)"; then
+          echo "exposure-window: the check wrote no report that parses as SARIF JSON${parse_error:+: ${parse_error##*$'\n'}}" >&2
           exit 2
         fi
         if ! mkdir -p "$(dirname "$EW_SARIF")" || ! mv "$sarif_tmp" "$EW_SARIF"; then

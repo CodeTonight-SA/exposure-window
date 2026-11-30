@@ -15,7 +15,9 @@ vulnerability, and we treat it as one:
 - **The checks change nothing.** No check edits, blocks or isolates anything.
   Only two commands write files, and only when asked: `drill add` appends to the
   drill log, and the installers, run with `--apply`, copy the skill into AI tool
-  folders and keep any replaced copy in `~/.exposure-window/backups/`.
+  folders and keep any replaced copy in `~/.exposure-window/backups/`. The
+  GitHub Action also writes its SARIF report, to the path its `sarif-file`
+  input names, and the job summary.
 - **The network is used in two places only.** `edge` resolves each host you
   name (at most 20) and sends one HTTPS request for `/` to each. With
   `--origin`, it also sends one request for `/` to the address you give, on

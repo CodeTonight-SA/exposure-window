@@ -47,7 +47,7 @@ jobs:
           fetch-depth: 0
       - id: exposure
         uses: ./
-      - name: The action wrote a valid SARIF report
+      - name: The action wrote a report that parses as JSON
         env:
           SARIF: ${{ steps.exposure.outputs.sarif-file }}
         run: python3 -c "import json, os; json.load(open(os.environ['SARIF'], encoding='utf-8'))"
