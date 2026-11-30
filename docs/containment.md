@@ -277,7 +277,9 @@ exposure-window drill add --kind containment --system "payments seal-off" --minu
 The drill log is a small CSV file in your repository. The `check` command warns
 when the last containment drill is older than 90 days, and fails when the last
 restore drill is older than 183 days, which is his target of at least two
-restores a year.
+restores a year. When there is no drill log at all, `check` reports "not
+measured" for both, never a pass or a fail, because it cannot see drills that
+nobody recorded.
 
 [p17]: https://andrewbaker.ninja/2026/11/17/artex-ai-cyber-attacks-whats-happening-and-how-to-defend-against-them/
 [p21]: https://andrewbaker.ninja/2026/11/21/south-africas-cyber-hack-wave-ai-attackers-move-in-minutes-defenders-take-weeks/
