@@ -4,7 +4,7 @@ Every release is recorded here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow
 [semantic versioning](https://semver.org/).
 
-## [0.1.0] - 2026-11-30
+## [0.1.0] - 2026-12-02
 
 The first release: Andrew Baker's six controls, his exposure window and his
 nine monthly measures, as documents, a command line, and one AI skill for
